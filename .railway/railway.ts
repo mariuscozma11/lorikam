@@ -13,9 +13,11 @@ import {
 
 // Lorikam infrastructure, as code.
 //
-// Scope: the Medusa backend only. The storefront stays on Vercel — it is not
-// declared here, and its env vars are managed in the Vercel dashboard (see
-// DEPLOY.md, step "Storefront").
+// Scope: everything. The Medusa backend (+ Postgres, Redis, uploads volume)
+// and the Next.js storefront both run here, in the same region. The
+// storefront used to be on Vercel, where its server functions ran in
+// Washington (iad1) and every server render crossed the Atlantic, several
+// times, to reach a backend in Amsterdam.
 //
 // Apply with `npm run deploy` (= `railway config apply`). Preview first with
 // `npm run plan`. Both commands are non-destructive until you confirm.
@@ -42,6 +44,22 @@ import {
 const REGION = "europe-west4";
 const VOLUME_ZONE = "europe-west4-drams3a";
 
+// Both services build from this one repo. Change it here when the repo moves
+// to another GitHub owner, and make sure Railway's GitHub app can see it there,
+// or pushes stop triggering deploys without any error.
+const REPO = "mariuscozma11/lorikam";
+
+// Railway-generated domain of the backend (outside IaC, see below). The
+// storefront talks to the backend through it, and uploaded image URLs carry it.
+const BACKEND_URL = "https://backend-production-c8c0.up.railway.app";
+
+// Railway domain of the storefront, declared below with a fixed name instead
+// of a generated one, so that the URLs depending on it can be written down here
+// before the service exists. Until lorikam.com points at the storefront, this is
+// where the store is served.
+const STOREFRONT_RAILWAY_DOMAIN = "lorikam-storefront.up.railway.app";
+const STOREFRONT_URL = `https://${STOREFRONT_RAILWAY_DOMAIN}`;
+
 // A Railway-generated domain (backend-production-c8c0.up.railway.app) also
 // points at this service, for testing before api.lorikam.ro has DNS. It is not
 // declared here: Railway generates it outside IaC, and it needs no CORS entry
@@ -60,7 +78,7 @@ export default defineRailway(() => {
   // more fails the whole change set with "Max size of 500 MB on current plan",
   // which also rolls back the service being created alongside it. Raise this
   // after upgrading the plan, or move uploads to R2/S3 (@medusajs/file-s3).
-  const uploads = volume("backend-static", { region: VOLUME_ZONE, sizeMB: 500 });
+  const uploads = volume("backend-static", { region: VOLUME_ZONE, sizeMB: 5000 });
 
   // Where Postgres point-in-time recovery stores continuous backups. Created by
   // `railway postgres pitr enable`, NOT by this file -- but it must be declared
@@ -85,13 +103,18 @@ export default defineRailway(() => {
   const pitrBackups = bucket("Postgres-PITR", { region: "sjc" });
 
   const backend = service("backend", {
-    source: github("mariuscozma11/lorikam", {
+    source: github(REPO, {
       branch: "main",
       rootDirectory: "lorikam",
     }),
 
     // Railway builds lorikam/Dockerfile automatically; the image's CMD starts
-    // the server, so no `build` / `start` override belongs here.
+    // the server, so no builder / `start` override belongs here.
+    //
+    // Watch patterns, because the repo holds two services: without them a
+    // storefront-only push rebuilds the backend too (and re-runs migrations),
+    // and vice versa. Paths are from the repo root, not from rootDirectory.
+    build: { watchPatterns: ["/lorikam/**"] },
 
     // Migrations run once per deploy, between build and traffic switch —
     // not in the container CMD, which would re-run them on every replica.
@@ -155,6 +178,8 @@ export default defineRailway(() => {
         // one: the per-deployment URLs (lorikam-<hash>-...vercel.app) change on
         // every deploy and are not worth listing.
         "https://lorikam.vercel.app",
+        // The storefront's Railway domain, where it is served until cutover.
+        STOREFRONT_URL,
         "http://localhost:8000",
       ].join(","),
       ADMIN_CORS: "https://api.lorikam.com",
@@ -175,16 +200,17 @@ export default defineRailway(() => {
       // alongside any custom domain, so images uploaded now keep working. Only
       // switch this to https://api.lorikam.com once that domain resolves, and
       // accept that images stay on the railway.app host until re-uploaded.
-      BACKEND_PUBLIC_URL: "https://backend-production-c8c0.up.railway.app",
+      BACKEND_PUBLIC_URL: BACKEND_URL,
 
       // Where the STOREFRONT lives, which is not this backend. Links inside an
       // email cannot be relative, and the password-reset mail has to send the
       // customer to a page that can actually take a new password -
       // BACKEND_PUBLIC_URL would drop them on a JSON 404.
       //
-      // Set to the Vercel production alias for now; it becomes lorikam.com (or
-      // whichever host the storefront ends up on) at cutover. Without this set,
-      // the reset link falls back to http://localhost:8000 and is useless.
+      // Still the Vercel production alias: that is the storefront customers
+      // and the client use today. Switch it to STOREFRONT_URL once the Railway
+      // storefront is verified, and to lorikam.com at cutover. Without this
+      // set, the reset link falls back to http://localhost:8000 and is useless.
       STOREFRONT_URL: "https://lorikam.vercel.app",
 
       // Default sender. Can be overridden from the admin UI (Emailuri →
@@ -204,10 +230,67 @@ export default defineRailway(() => {
     },
   });
 
+  // The Next.js storefront, built from lorikam-storefront/Dockerfile
+  // (standalone output, `node server.js` on port 8000).
+  const storefront = service("storefront", {
+    source: github(REPO, {
+      branch: "main",
+      rootDirectory: "lorikam-storefront",
+    }),
+
+    build: { watchPatterns: ["/lorikam-storefront/**"] },
+
+    // A route outside the middleware matcher: every other path answers with a
+    // 307 to /<countryCode>, which Railway does not count as healthy. See
+    // src/app/api/health/route.ts.
+    healthcheck: "/api/health",
+    // `next build` prerenders the catalogue against the live backend.
+    healthcheckTimeout: 300,
+
+    // Same region as the backend: every server render calls it several times.
+    replicas: { [REGION]: 1 },
+
+    networking: {
+      serviceDomains: { [STOREFRONT_RAILWAY_DOMAIN]: { port: 8000 } },
+    },
+
+    // Railway passes these to the Docker build as build args too, which the
+    // Dockerfile declares with ARG. That matters: NEXT_PUBLIC_* are inlined
+    // into the bundle and MEDUSA_BACKEND_URL feeds the prerender, so a change
+    // to any of them needs a rebuild, not a restart.
+    env: {
+      // Matches the Dockerfile's EXPOSE and the domain's target port.
+      PORT: "8000",
+
+      // Server-side only (not NEXT_PUBLIC): the storefront's data calls run on
+      // the server. It is also where next.config.js gets the image host from,
+      // so it must stay the host that uploaded image URLs carry.
+      MEDUSA_BACKEND_URL: BACKEND_URL,
+
+      // Canonicals, OG tags, metadataBase, sitemap. Becomes
+      // https://lorikam.com at cutover.
+      NEXT_PUBLIC_BASE_URL: STOREFRONT_URL,
+      NEXT_PUBLIC_DEFAULT_REGION: "ro",
+
+      // Both are publishable keys: they ship in the browser bundle to every
+      // visitor, so they are config, not secrets. The Stripe one is the TEST
+      // key; swap it for the pk_live_ key together with STRIPE_API_KEY on the
+      // backend when the store goes live.
+      NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY:
+        "pk_be2663fe915fbb905b04b029e51d086c2833706034b0cf71b611ec770ea776a9",
+      NEXT_PUBLIC_STRIPE_KEY:
+        "pk_test_51U3z0JEHS83avvMehGcCOjCwk8o6EYg8v2xM85kVBHGtzFrs8s7PrRNINvql3xItrQRROFvr2lRmfOQxwxt2CqBF00h5hdPc62",
+    },
+  });
+
   return project("lorikam", {
     // pitrBackups sits inside the group because Railway created it there,
     // alongside the Postgres service it backs up. Declaring it at top level
     // instead plans a groupId change to null on every apply.
-    resources: [group("Backend", [backend, db, cache, pitrBackups]), uploads],
+    resources: [
+      group("Backend", [backend, db, cache, pitrBackups]),
+      uploads,
+      storefront,
+    ],
   });
 });
