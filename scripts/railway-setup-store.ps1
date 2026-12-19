@@ -157,8 +157,9 @@ if (-not $NoAdmin) {
 Write-Host @"
 
 Seeds done. The publishable key is printed in the 'Base store' output above
-(pk_...) - paste it into Vercel as NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY and
-redeploy the storefront.
+(pk_...) - put it in .railway/railway.ts as the storefront's
+NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY and run npm run deploy (it rebuilds the
+storefront).
 
 Remaining admin UI work at /app on the backend domain:
   - Sales channel / stock location wiring, if you want more than the defaults

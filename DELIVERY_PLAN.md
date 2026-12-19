@@ -41,11 +41,11 @@ Cuprins:
 
 ## 2. CI/CD simplu cu open source
 
-**Scule:** GitHub Actions (gratuit) + Docker + Railway (backend, infrastructure-as-code) + Vercel (storefront).
+**Scule:** GitHub Actions (gratuit) + Docker + Railway (backend + storefront, infrastructure-as-code).
 
 ### Pipeline propus
 - **La PR / push**: lint + typecheck + build (ambele proiecte). Blochează merge dacă pică.
-- **La push pe `main`**: deploy automat — Railway rebuildează backend-ul, Vercel storefront-ul.
+- **La push pe `main`**: deploy automat — Railway rebuildează serviciul al cărui director s-a schimbat (backend și/sau storefront).
 
 ### `.github/workflows/ci.yml` — **implementat** ✅
 Fișierul real e în repo (`.github/workflows/ci.yml`). Două joburi:
@@ -66,16 +66,16 @@ iar push-ul pe `main` declanșează rebuild automat. Pașii compleți: `DEPLOY.m
 
 ## 3. Unde hostăm — raport calitate/preț
 
-### Decis: Railway (backend) + Vercel (storefront)
+### Decis: totul pe Railway (contul clientului)
 | Componentă | Soluție | Cost/lună |
 |-----------|---------|-----------|
 | Backend Medusa | **Railway** (Docker, regiune `europe-west4`) | ~$5–15 după uz |
 | Postgres | **Railway** (plugin, în același proiect) | incl. în uz |
 | Redis | **Railway** (plugin) | incl. în uz |
-| Storefront | **Vercel** (Hobby, gratuit) | €0 |
+| Storefront | **Railway** (Docker, același proiect și aceeași regiune) — mutat de pe Vercel în dec. 2026 | ~$5–10 după uz |
 | Fișiere | volum Railway montat la `/app/static` | incl. |
 | Email | **Resend** (3k/lună gratuit) | €0 |
-| **Total** | | **~$5–15/lună** |
+| **Total** | | **~$10–25/lună** (estimat) |
 
 De ce Railway și nu VPS + Coolify (~€5/lună, varianta evaluată anterior): zero
 mentenanță de server (fără patching, fără Let's Encrypt de administrat), iar

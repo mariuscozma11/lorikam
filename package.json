@@ -1,7 +1,7 @@
 {
   "name": "lorikam-infra",
   "private": true,
-  "description": "Railway infrastructure-as-code + deploy scripts for Lorikam. The apps have their own package.json and Yarn 4 lockfile: lorikam/ (Medusa backend, deployed here to Railway) and lorikam-storefront/ (Next.js, deployed to Vercel). The only dependency is the railway SDK, which .railway/railway.ts imports.",
+  "description": "Railway infrastructure-as-code + deploy scripts for Lorikam. The apps have their own package.json and Yarn 4 lockfile: lorikam/ (Medusa backend) and lorikam-storefront/ (Next.js), both deployed to Railway from .railway/railway.ts. The only dependency is the railway SDK, which .railway/railway.ts imports.",
   "scripts": {
     "bootstrap": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/railway-bootstrap.ps1",
     "setup:store": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/railway-setup-store.ps1",

@@ -1,9 +1,11 @@
 # Lorikam — Deploy pe Railway (din terminal)
 
-Backend-ul Medusa (`lorikam/`) + Postgres + Redis rulează pe **Railway**, descrise
-ca infrastructure-as-code în [`.railway/railway.ts`](.railway/railway.ts).
-Storefront-ul (`lorikam-storefront/`) rămâne pe **Vercel** — nu e declarat în
-Railway, se configurează din dashboard-ul Vercel (pasul 6).
+Totul rulează pe **Railway**, în contul clientului, descris ca
+infrastructure-as-code în [`.railway/railway.ts`](.railway/railway.ts): backend-ul
+Medusa (`lorikam/`) + Postgres + Redis și storefront-ul Next.js
+(`lorikam-storefront/`), ambele în `europe-west4` (Amsterdam). Storefront-ul a
+stat pe Vercel până în decembrie 2026; a fost mutat ca să fie lângă backend
+(pe Vercel randarea rula în Washington) și ca proiectul să fie într-un singur cont.
 
 Tot deploy-ul se face din terminal. Nu e nevoie de click-uri în dashboard
 decât pentru DNS și configurarea magazinului din admin.
@@ -246,22 +248,57 @@ Apoi în admin, pe domeniul backend-ului, la `/app`:
 
 ---
 
-## 6. Storefront (Vercel)
+## 6. Storefront (Railway)
 
-În **Vercel → Project Settings → Environment Variables** (Production):
+Serviciul `storefront` e declarat în `.railway/railway.ts`, cu tot cu variabile —
+nu se setează nimic din dashboard. Se construiește din
+`lorikam-storefront/Dockerfile` (Next standalone, port 8000) și e servit pe
+`https://lorikam-storefront.up.railway.app` până la mutarea pe `lorikam.com`.
 
-```
-MEDUSA_BACKEND_URL=https://api.lorikam.ro
-NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_...   # din admin, pasul 5
-NEXT_PUBLIC_BASE_URL=https://lorikam.ro
-NEXT_PUBLIC_DEFAULT_REGION=ro
-NEXT_PUBLIC_STRIPE_KEY=pk_...
-```
+| Variabilă | Valoare acum | La cutover |
+|---|---|---|
+| `MEDUSA_BACKEND_URL` | domeniul Railway al backend-ului | rămâne (e și hostul imaginilor) |
+| `NEXT_PUBLIC_BASE_URL` | `https://lorikam-storefront.up.railway.app` | `https://lorikam.com` |
+| `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` | `pk_...` din admin (pasul 5) | — |
+| `NEXT_PUBLIC_STRIPE_KEY` | `pk_test_...` | `pk_live_...`, odată cu `STRIPE_API_KEY` |
+| `NEXT_PUBLIC_DEFAULT_REGION` | `ro` | — |
 
-**Redeploy cu rebuild, obligatoriu.** `MEDUSA_BACKEND_URL` se folosește și la
-build — storefront-ul prerenderează pagini (categorii, produse) prin
-`generateStaticParams`, cu date din backend. Un redeploy care refolosește
-cache-ul de build nu ia valorile noi pentru paginile statice.
+Cheile `pk_` sunt publice (ajung în bundle-ul din browser), de aceea stau în
+cod și nu în `preserve()`.
+
+**Orice schimbare aici cere rebuild, nu restart.** `NEXT_PUBLIC_*` sunt inlinate
+la build, iar `MEDUSA_BACKEND_URL` e folosit la build — storefront-ul
+prerenderează pagini (categorii, produse) prin `generateStaticParams`, cu date
+din backend. `npm run deploy` declanșează un build nou după schimbarea
+variabilelor.
+
+Healthcheck: `/api/health` — singura cale pe care middleware-ul nu o
+redirecționează spre `/<countryCode>` (un 307 nu trece ca sănătos).
+
+**Watch patterns:** fiecare serviciu se reconstruiește doar când se schimbă
+directorul lui (`/lorikam/**`, respectiv `/lorikam-storefront/**`). Un push care
+atinge doar `.railway/` sau documentația nu redeployează nimic.
+
+**Țara vizitatorului:** pe Vercel middleware-ul citea țara din header-ul
+`x-vercel-ip-country` și trimitea un vizitator din UE pe regiunea **Europa**.
+Railway nu trimite un astfel de header, deci acum toată lumea intră pe `/ro`
+(regiunea Romania, unde checkout-ul oferă doar România ca țară de livrare), iar
+selectorul de țară din layout nu e afișat nicăieri. Middleware-ul citește și
+`cf-ipcountry`, deci problema dispare când Cloudflare e pus în fața domeniului
+(cu proxy activ). Până atunci, un client din UE trebuie să intre pe
+`/<cod-țară>` (ex. `/at`).
+
+### Cutover pe `lorikam.com`
+
+1. Domeniul pe serviciu: `railway domain lorikam.com --service storefront --port 8000`
+   (și `www.lorikam.com`). Comanda afișează înregistrările DNS de pus.
+2. Railway cere CNAME și pe domeniul rădăcină — merge doar la un DNS cu CNAME
+   flattening (ex. Cloudflare). `lorikam.com` are acum DNS la Hostgate; verifică
+   întâi că suportă, altfel mută DNS-ul pe Cloudflare **copiind înainte toate
+   înregistrările existente (MX pentru email!)**.
+3. În `.railway/railway.ts`: `NEXT_PUBLIC_BASE_URL` și `STOREFRONT_URL` pe
+   `https://lorikam.com`, apoi `npm run plan` / `npm run deploy`.
+4. Clientul scoate `lorikam.com` din contul lui de Vercel, dacă e încă acolo.
 
 ---
 
@@ -272,7 +309,8 @@ cache-ul de build nu ia valorile noi pentru paginile statice.
 | cod backend | `git push` pe `main` — Railway redeployează singur |
 | infra sau variabile din `.railway/railway.ts` | `npm run plan`, apoi `npm run deploy` |
 | doar un redeploy la ultimul commit | `npm run redeploy` |
-| cod storefront | `git push` — Vercel redeployează singur |
+| cod storefront | `git push` pe `main` — Railway redeployează singur |
+| doar un redeploy al storefront-ului | `npm run railway -- redeploy --service storefront --yes --from-source` |
 
 ---
 

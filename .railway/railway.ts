@@ -153,8 +153,7 @@ export default defineRailway(() => {
       DATABASE_URL: db.env.DATABASE_URL,
       REDIS_URL: cache.env.REDIS_URL,
 
-      // CORS — the storefront is on Vercel, so its own domains go in
-      // STORE_CORS, not the Railway one.
+      // CORS — the storefront's own origins go in STORE_CORS.
       //
       // lorikam.com, not lorikam.ro: lorikam.ro was never registered (it has no
       // nameservers at all), while lorikam.com is the domain the business
@@ -166,19 +165,15 @@ export default defineRailway(() => {
       // environment where the checkout can actually be rehearsed useless. It
       // grants nothing to a third party - an attacker cannot make a visitor's
       // browser treat their machine as localhost:8000.
-      // The Vercel production URL is listed alongside the final domains because
-      // the storefront is served from it until lorikam.com is pointed at
-      // Vercel. Without it the browser blocks every client-side call from the
-      // deployed storefront, which looks like a broken store rather than a
-      // CORS problem. Drop it once the custom domain is live.
+      // The storefront's Railway domain is listed alongside the final domains
+      // because the store is served from it until lorikam.com points at the
+      // storefront service. Without it the browser blocks every client-side
+      // call from the deployed storefront, which looks like a broken store
+      // rather than a CORS problem. Railway keeps the domain alive after
+      // cutover, so it can stay.
       STORE_CORS: [
         "https://lorikam.com",
         "https://www.lorikam.com",
-        // Vercel's production alias for the project. Note this is the short
-        // one: the per-deployment URLs (lorikam-<hash>-...vercel.app) change on
-        // every deploy and are not worth listing.
-        "https://lorikam.vercel.app",
-        // The storefront's Railway domain, where it is served until cutover.
         STOREFRONT_URL,
         "http://localhost:8000",
       ].join(","),
@@ -207,11 +202,10 @@ export default defineRailway(() => {
       // customer to a page that can actually take a new password -
       // BACKEND_PUBLIC_URL would drop them on a JSON 404.
       //
-      // Still the Vercel production alias: that is the storefront customers
-      // and the client use today. Switch it to STOREFRONT_URL once the Railway
-      // storefront is verified, and to lorikam.com at cutover. Without this
-      // set, the reset link falls back to http://localhost:8000 and is useless.
-      STOREFRONT_URL: "https://lorikam.vercel.app",
+      // The storefront's Railway domain for now; it becomes
+      // https://lorikam.com at cutover. Without this set, the reset link falls
+      // back to http://localhost:8000 and is useless.
+      STOREFRONT_URL,
 
       // Default sender. Can be overridden from the admin UI (Emailuri →
       // Expeditor) without a redeploy. The domain must be verified in Resend

@@ -31,7 +31,7 @@ async function getRegionMap(cacheId: string) {
 
   if (!BACKEND_URL) {
     console.error(
-      "Middleware: MEDUSA_BACKEND_URL is not set. Set it in the Vercel project (build AND runtime). Falling back to the default region."
+      "Middleware: MEDUSA_BACKEND_URL is not set. Set it on the storefront service in .railway/railway.ts (it is needed at build AND runtime). Falling back to the default region."
     )
     return regionMap
   }
@@ -105,16 +105,21 @@ async function getCountryCode(
   try {
     let countryCode
 
-    const vercelCountryCode = request.headers
-      .get("x-vercel-ip-country")
-      ?.toLowerCase()
+    // The visitor's country, from whichever edge sits in front. The store runs
+    // on Railway, which sends no such header: until Cloudflare proxies the
+    // domain (cf-ipcountry), every visitor without a country in the URL lands
+    // on DEFAULT_REGION. x-vercel-ip-country is kept for a Vercel deploy.
+    const geoCountryCode = (
+      request.headers.get("cf-ipcountry") ??
+      request.headers.get("x-vercel-ip-country")
+    )?.toLowerCase()
 
     const urlCountryCode = request.nextUrl.pathname.split("/")[1]?.toLowerCase()
 
     if (urlCountryCode && regionMap.has(urlCountryCode)) {
       countryCode = urlCountryCode
-    } else if (vercelCountryCode && regionMap.has(vercelCountryCode)) {
-      countryCode = vercelCountryCode
+    } else if (geoCountryCode && regionMap.has(geoCountryCode)) {
+      countryCode = geoCountryCode
     } else if (regionMap.has(DEFAULT_REGION)) {
       countryCode = DEFAULT_REGION
     } else if (regionMap.keys().next().value) {

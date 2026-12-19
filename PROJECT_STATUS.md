@@ -60,7 +60,7 @@ Market: **Romania + Europe**, currency **RON**, language **Romanian**.
 - [ ] **CORS** — set real prod domains in `STORE_CORS` / `ADMIN_CORS` / `AUTH_CORS`.
 
 ### 2. Deployment
-- [x] **Host chosen: Railway** (backend + Postgres + Redis) and **Vercel** (storefront). Infrastructure is code — `.railway/railway.ts`; runbook in `DEPLOY.md`.
+- [x] **Host chosen: Railway** (backend + Postgres + Redis + storefront, on the client's account; the storefront moved off Vercel in Dec 2026). Infrastructure is code — `.railway/railway.ts`; runbook in `DEPLOY.md`.
 - [x] `db:migrate` on prod — automated as Railway's `preDeploy` step, runs once per deploy.
 - [ ] Seeds + admin user — automated via `npm run setup:store` (croi/size presets, shipping, tax, admin user); needs a live backend first.
 - [ ] Configure store in admin: currency RON, regions (Romania + Europe), sales channel, **publishable key → storefront `.env.local`**, stock location.
