@@ -6,10 +6,12 @@ export type NavLink = {
 }
 
 export const NAV_LINKS: NavLink[] = [
-  { href: "/store", label: "Magazin" },
-  { href: "/lorikam", label: "Lorikam Shop" },
+  { href: "/categories/men", label: "Bărbați" },
+  { href: "/categories/women", label: "Femei" },
+  { href: "/categories/kids", label: "Copii" },
   { href: "/fan-shop", label: "Fan Shop", hasTeams: true },
   { href: "/about", label: "Despre" },
+  { href: "/lorikam-club", label: "Lorikam Club" },
   { href: "/contact", label: "Contact" },
 ]
 

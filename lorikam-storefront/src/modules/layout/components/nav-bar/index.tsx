@@ -29,7 +29,7 @@ type NavBarProps = {
 }
 
 const linkClass =
-  "group relative flex items-center h-full gap-x-1.5 px-3.5 text-[11px] font-medium uppercase tracking-[0.14em] whitespace-nowrap outline-none"
+  "group relative flex items-center h-full gap-x-1.5 px-2.5 medium:px-3.5 text-[11px] font-medium uppercase tracking-[0.14em] whitespace-nowrap outline-none"
 
 const iconButtonClass =
   "relative flex items-center justify-center w-10 h-10 rounded-full text-ui-fg-subtle hover:text-ui-fg-base hover:bg-black/[0.04] active:scale-95 transition-[color,background-color,transform] duration-200"
@@ -38,7 +38,7 @@ const Underline = ({ active }: { active: boolean }) => (
   <span
     aria-hidden
     className={clx(
-      "absolute inset-x-3 -bottom-px h-[2px] rounded-full bg-ui-fg-base origin-left",
+      "absolute inset-x-2.5 medium:inset-x-3 -bottom-px h-[2px] rounded-full bg-ui-fg-base origin-left",
       "transition-transform duration-300 ease-out",
       active ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
     )}
@@ -67,7 +67,7 @@ const NavBar = ({
   }, [])
 
   return (
-    <div className="sticky top-0 inset-x-0 z-50">
+    <div className="sticky top-0 inset-x-0 z-[51]">
       {isCollaborator && (
         <div
           className={clx(
@@ -106,12 +106,12 @@ const NavBar = ({
             : "h-16 small:h-20 bg-white border-black/[0.05]"
         )}
       >
-        <nav className="content-container flex items-center justify-between h-full gap-x-4">
+        <nav className="content-container flex items-center justify-between h-full gap-x-2 small:gap-x-4">
           {/* Logo */}
-          <div className="flex items-center flex-1 basis-0">
+          <div className="flex items-center min-w-0 flex-1 basis-0">
             <LocalizedClientLink
               href="/"
-              className="flex items-center rounded-md transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-fg-base/20"
+              className="flex items-center min-w-0 rounded-md transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-fg-base/20"
               data-testid="nav-store-link"
             >
               <Image
@@ -121,7 +121,7 @@ const NavBar = ({
                 height={104}
                 priority
                 className={clx(
-                  "w-auto transition-[height] duration-300 ease-out",
+                  "w-auto max-w-full object-contain transition-[height] duration-300 ease-out",
                   scrolled ? "h-7 small:h-8" : "h-8 small:h-10"
                 )}
               />
@@ -268,7 +268,7 @@ const NavBar = ({
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-x-0.5 flex-1 basis-0">
+          <div className="flex items-center justify-end gap-x-0.5 shrink-0 small:flex-1 small:basis-0">
             <LocalizedClientLink
               href="/account"
               className={clx(iconButtonClass, "hidden small:flex")}
@@ -279,6 +279,27 @@ const NavBar = ({
             </LocalizedClientLink>
 
             {cartSlot}
+
+            <a
+              href="https://wa.me/40728029477"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="WhatsApp"
+              className={clx(
+                iconButtonClass,
+                "shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-fg-base/20"
+              )}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M17.5 14.4c-.3-.1-1.8-.9-2.1-1-.3-.1-.5-.1-.7.2-.2.3-.8 1-1 1.2-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.6-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.6-.1-.1-.7-1.7-.9-2.3-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1.1 1.1-1.1 2.6s1.1 3 1.2 3.2c.2.2 2.2 3.4 5.3 4.7.7.3 1.3.5 1.8.7.7.2 1.4.2 2 .1.6-.1 1.8-.7 2-1.4.3-.8.3-1.4.2-1.5-.1-.2-.3-.3-.8-.7ZM12.1 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12.1 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.5-.3-2.9.8.8-2.8-.3-.5a8.2 8.2 0 1 1 7.1 3.9Z" />
+              </svg>
+            </a>
 
             <div className="small:hidden ml-0.5">
               <SideMenu teams={teams} />
