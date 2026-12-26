@@ -1,0 +1,120 @@
+diff --git a/dist/chunk-F2JMB3WR.mjs b/dist/chunk-F2JMB3WR.mjs
+index d49c27020a6ce48629c187a008756b54a3513d6e..29dd77ba10361dcc0494683faab9430b1ab547d6 100644
+--- a/dist/chunk-F2JMB3WR.mjs
++++ b/dist/chunk-F2JMB3WR.mjs
+@@ -142,8 +142,10 @@ import {
+ } from "@medusajs/admin-shared";
+ import {
+   createBrowserRouter,
++  redirect,
+   RouterProvider
+ } from "react-router-dom";
++import { isLorikamRootLoginHost, lorikamDashboardWindow } from "./lorikam-root-login.cjs";
+ 
+ // src/providers/providers.tsx
+ import { Toaster, TooltipProvider } from "@medusajs/ui";
+@@ -106134,6 +106136,20 @@ function getRouteMap({
+           children: [
+             {
+               path: "/login",
++              ...isLorikamRootLoginHost() && {
++                loader: async ({ request }) => {
++                  // Cloud sign-in callbacks are handled by the stock login UI.
++                  if (new URL(request.url).searchParams.has("auth_provider")) {
++                    return null;
++                  }
++                  try {
++                    const { user } = await sdk.admin.user.me();
++                    return user ? redirect("/orders") : null;
++                  } catch {
++                    return null;
++                  }
++                }
++              },
+               lazy: () => import("./login-SMUUQFIP.mjs")
+             },
+             {
+@@ -106712,7 +106728,8 @@ var DashboardApp = class {
+       coreRoutes: this.coreRoutes
+     });
+     const router = createBrowserRouter(routes, {
+-      basename: __BASE__ || "/"
++      basename: __BASE__ || "/",
++      window: lorikamDashboardWindow()
+     });
+     return /* @__PURE__ */ jsx20(Providers, { api: this.api, children: /* @__PURE__ */ jsx20(RouterProvider, { router }) });
+   }
+diff --git a/dist/login-SMUUQFIP.mjs b/dist/login-SMUUQFIP.mjs
+index bb4533549181569ac5e4b906a9fdac1c2179d225..9e7a46cd1d09d1aa15e789280200032f866708de 100644
+--- a/dist/login-SMUUQFIP.mjs
++++ b/dist/login-SMUUQFIP.mjs
+@@ -368,7 +368,7 @@ var Login = () => {
+   const { getWidgets } = useExtension();
+   const [mfaChallenge, setMfaChallenge] = useState3(null);
+   const [mfaSuccessHandler, setMfaSuccessHandler] = useState3(null);
+-  const from = location.state?.from?.pathname || "/orders";
++  const from = window.location.pathname === "/" ? "/orders" : location.state?.from?.pathname || "/orders";
+   const form = useForm({
+     resolver: zodResolver(LoginSchema),
+     defaultValues: {
+diff --git a/dist/lorikam-root-login.cjs b/dist/lorikam-root-login.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..7898af7a0e3742fa2764b460840b2501f5b1b61f
+--- /dev/null
++++ b/dist/lorikam-root-login.cjs
+@@ -0,0 +1,55 @@
++// Medusa keeps its /app basename. Only the login URL is aliased for this host.
++function isLorikamRootLoginHost(browser = window) {
++  return browser.location.hostname === "magazin.lorikam.com";
++}
++
++function lorikamDashboardWindow(browser = window) {
++  if (!isLorikamRootLoginHost(browser)) {
++    return browser;
++  }
++
++  const { location, history } = browser;
++  const loginPath = "/app/login";
++  const publicUrl = (url) => {
++    if (url == null) {
++      return url;
++    }
++
++    const target = new URL(url, location.href);
++    if (target.origin === location.origin && target.pathname === loginPath) {
++      return "/" + target.search + target.hash;
++    }
++    return url;
++  };
++
++  // React Router accepts a scoped window. API clients and other scripts still
++  // see the real location and history.
++  return {
++    document: browser.document,
++    get sessionStorage() {
++      return browser.sessionStorage;
++    },
++    addEventListener: browser.addEventListener.bind(browser),
++    removeEventListener: browser.removeEventListener.bind(browser),
++    location: {
++      get pathname() {
++        return location.pathname === "/" ? loginPath : location.pathname;
++      },
++      get search() { return location.search; },
++      get hash() { return location.hash; },
++      get href() { return location.href; },
++      get origin() { return location.origin; },
++      assign: (url) => location.assign(publicUrl(url)),
++      replace: (url) => location.replace(publicUrl(url))
++    },
++    history: {
++      get state() { return history.state; },
++      go: history.go.bind(history),
++      pushState: (state, title, url) => history.pushState(state, title, publicUrl(url)),
++      replaceState: (state, title, url) => history.replaceState(state, title, publicUrl(url))
++    }
++  };
++}
++
++exports.isLorikamRootLoginHost = isLorikamRootLoginHost;
++exports.lorikamDashboardWindow = lorikamDashboardWindow;
