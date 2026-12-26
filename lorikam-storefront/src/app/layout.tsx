@@ -10,6 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: seo.title, template: `%s | ${seo.siteName}` },
     description: seo.description,
     applicationName: seo.siteName,
+    icons: { icon: { url: "/assets/favicon.svg", type: "image/svg+xml" } },
     openGraph: {
       type: "website",
       siteName: seo.siteName,

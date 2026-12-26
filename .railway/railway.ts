@@ -218,6 +218,7 @@ export default defineRailway(() => {
       //   railway variable set JWT_SECRET=... --service backend
       JWT_SECRET: preserve(),
       COOKIE_SECRET: preserve(),
+      AUTH_MFA_ENCRYPTION_KEY: preserve(),
       STRIPE_API_KEY: preserve(),
       STRIPE_WEBHOOK_SECRET: preserve(),
       RESEND_API_KEY: preserve(),

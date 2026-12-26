@@ -18,6 +18,8 @@ const romanianColors = [
   { name: "Bej", hex_codes: ["#F5F5DC"], display_order: 13 },
   { name: "Turcoaz", hex_codes: ["#40E0D0"], display_order: 14 },
   { name: "Coral", hex_codes: ["#FF7F50"], display_order: 15 },
+  { name: "Negru-galben", hex_codes: ["#000000", "#FFFF00"], display_order: 16 },
+  { name: "Violet-alb", hex_codes: ["#800080", "#FFFFFF"], display_order: 17 },
 ]
 
 export default async function seedColors({ container }: ExecArgs) {
