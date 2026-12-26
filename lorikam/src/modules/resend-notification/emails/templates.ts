@@ -316,6 +316,7 @@ function orderPlaced(data: any): EmailContent {
       </tr>
     </table>
     ${addressBlock}
+    ${typeof data?.progress_url === "string" ? `<p style="margin-top:24px;"><a href="${escapeHtml(data.progress_url)}">Urmărește progresul comenzii</a></p>` : ""}
     ${
       copy("order-placed", "outro", overrides, vars)
         ? `<p style="margin:24px 0 0;color:#52525b;font-size:15px;line-height:1.6;">${copy("order-placed", "outro", overrides, vars)}</p>`

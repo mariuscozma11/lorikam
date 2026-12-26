@@ -1,4 +1,6 @@
 import { retrieveOrder } from "@lib/data/orders"
+import { getWebsiteOrder } from "@lib/data/lrk-orders"
+import OrderProgress from "@modules/order/components/website-progress"
 import OrderDetailsTemplate from "@modules/order/templates/order-details-template"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
@@ -29,5 +31,14 @@ export default async function OrderDetailPage(props: Props) {
     notFound()
   }
 
-  return <OrderDetailsTemplate order={order} />
+  const website = await getWebsiteOrder(order.id)
+  return (
+    <>
+      <OrderDetailsTemplate order={order} />
+      {website?.progress && <OrderProgress progress={website.progress} />}
+      {website?.invoice && <a className="inline-block mt-4 underline" href={`/api/lrk-orders/${encodeURIComponent(order.id)}/invoice`}>
+        Descarcă factura {website.invoice.series} {website.invoice.number}
+      </a>}
+    </>
+  )
 }

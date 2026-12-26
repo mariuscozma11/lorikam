@@ -224,7 +224,9 @@ export default defineRailway(() => {
       RESEND_API_KEY: preserve(),
       LRK_MANAGEMENT_URL: preserve(),
       LRK_WEBSITE_INTEGRATION_TOKEN: preserve(),
+      LRK_WEBSITE_RECONCILE_ENABLED: preserve(),
       LRK_CATALOG_AUTO_SYNC: preserve(),
+      LRK_WEBSITE_CHECKOUT_ENABLED: preserve(),
     },
   });
 
@@ -274,6 +276,8 @@ export default defineRailway(() => {
       // visitor, so they are config, not secrets. The Stripe one is the TEST
       // key; swap it for the pk_live_ key together with STRIPE_API_KEY on the
       // backend when the store goes live.
+      LRK_WEBSITE_CHECKOUT_ENABLED: preserve(),
+      LRK_WEBSITE_RECONCILE_ENABLED: preserve(),
       NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY:
         "pk_be2663fe915fbb905b04b029e51d086c2833706034b0cf71b611ec770ea776a9",
       NEXT_PUBLIC_STRIPE_KEY:

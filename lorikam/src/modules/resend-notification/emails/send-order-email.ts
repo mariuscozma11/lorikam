@@ -1,5 +1,6 @@
 import { Modules } from "@medusajs/framework/utils"
 import { loadEmailOverrides } from "./load-overrides"
+import { TEMPLATES } from "./templates"
 
 type Container = { resolve: (key: string) => any }
 
@@ -23,7 +24,8 @@ export async function sendOrderEmail(
   container: Container,
   orderId: string,
   template: string,
-  extra: Record<string, any> = {}
+  extra: Record<string, any> = {},
+  deliveryKey?: string
 ) {
   const logger = container.resolve("logger")
   const query = container.resolve("query")
@@ -31,11 +33,23 @@ export async function sendOrderEmail(
 
   const { data: orders } = await query.graph({
     entity: "order",
-    fields: ORDER_FIELDS,
+    fields: template === TEMPLATES.ORDER_PLACED
+      ? [...ORDER_FIELDS, "items.unit_price", "items.detail.quantity"] : ORDER_FIELDS,
     filters: { id: orderId },
   })
 
-  const order = orders?.[0]
+  const placed = template === TEMPLATES.ORDER_PLACED
+  const { data: totals } = placed && orders?.[0] ? await query.graph({
+    entity: "order",
+    fields: ["id", "total", "tax_total", "shipping_total"],
+    filters: { id: orderId },
+  }) : { data: [] }
+  const detail = orders?.[0]
+  const order = detail && {
+    ...detail,
+    ...totals?.[0],
+    ...(placed ? { items: detail.items?.map((item: any) => ({ ...item, quantity: item.detail?.quantity ?? item.quantity })) } : {}),
+  }
   if (!order) {
     logger.error(`${template}: order ${orderId} not found`)
     return
@@ -49,10 +63,12 @@ export async function sendOrderEmail(
     to: order.email,
     channel: "email",
     template,
-    data: { order, ...extra, overrides: await loadEmailOverrides(container) },
+    // The Website outbox persists delivery state and retries through the provider's idempotency key.
+    data: { order, ...extra, ...(deliveryKey ? { delivery_key: deliveryKey } : {}), overrides: await loadEmailOverrides(container) },
   })
 
   logger.info(`${template}: email queued for ${order.email}`)
+  return true
 }
 
 // shipment.created and delivery.created carry a fulfillment id, not an order

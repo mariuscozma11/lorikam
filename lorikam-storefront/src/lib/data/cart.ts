@@ -411,6 +411,14 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
         province: formData.get("billing_address.province"),
         phone: formData.get("billing_address.phone"),
       }
+    if (process.env.LRK_WEBSITE_CHECKOUT_ENABLED === "true") {
+      data.metadata.website_billing = {
+        kind: isCompany ? "company" : "person",
+        legalName: isCompany ? data.metadata.company_name : "",
+        taxId: data.metadata.company_cui,
+        registration: data.metadata.company_reg_com,
+      }
+    }
     await updateCart(data)
 
     // Save address to customer account if checkbox is checked

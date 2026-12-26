@@ -10,10 +10,11 @@ import { useSearchParams } from "next/navigation"
 type ProductDisplayProps = {
   product: HttpTypes.StoreProduct
   region: HttpTypes.StoreRegion
+  lrkCheckout?: boolean
   children?: ReactNode // Optional slot rendered between the info and the actions
 }
 
-export default function ProductDisplay({ product, region, children }: ProductDisplayProps) {
+export default function ProductDisplay({ product, region, children, lrkCheckout = false }: ProductDisplayProps) {
   const searchParams = useSearchParams()
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string | undefined>>({})
 
@@ -109,6 +110,7 @@ export default function ProductDisplay({ product, region, children }: ProductDis
           product={product}
           region={region}
           onOptionsChange={handleOptionsChange}
+          lrkCheckout={lrkCheckout}
         />
       </div>
     </div>

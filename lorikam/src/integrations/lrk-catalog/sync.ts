@@ -85,7 +85,7 @@ async function updateListing(container: MedusaContainer, product: ProductDTO, li
   const status = product.status === ProductStatus.PUBLISHED && hasUnpricedAddition
     ? ProductStatus.DRAFT : product.status
   const { result } = await updateProductsWorkflow(container).run({
-    input: { products: [{ id: product.id, title: listing.title, status, options, variants }] },
+    input: { products: [{ id: product.id, status, options, variants }] },
   })
   return result[0]
 }

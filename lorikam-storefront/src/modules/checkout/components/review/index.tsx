@@ -6,7 +6,7 @@ import PaymentButton from "../payment-button"
 import { useSearchParams } from "next/navigation"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
-const Review = ({ cart }: { cart: any }) => {
+const Review = ({ cart, lrkCheckout = false }: { cart: any; lrkCheckout?: boolean }) => {
   const searchParams = useSearchParams()
 
   const isOpen = searchParams.get("step") === "review"
@@ -64,7 +64,8 @@ const Review = ({ cart }: { cart: any }) => {
               </Text>
             </div>
           </div>
-          <PaymentButton cart={cart} data-testid="submit-order-button" />
+          {lrkCheckout && <p className="mb-4 text-sm">Cardul este autorizat la plasare. Plata se încasează după acceptarea comenzii.</p>}
+          <PaymentButton cart={cart} lrkCheckout={lrkCheckout} data-testid="submit-order-button" />
         </>
       )}
     </div>

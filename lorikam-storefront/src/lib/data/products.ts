@@ -63,7 +63,8 @@ export const listProducts = async ({
           offset,
           region_id: region?.id,
           fields:
-            "*variants.calculated_price,+variants.inventory_quantity,*variants.images,+metadata,+tags,+color.*",
+            "*variants.calculated_price,+variants.inventory_quantity,*variants.images,+metadata,+tags,+color.*" +
+            (process.env.LRK_WEBSITE_CHECKOUT_ENABLED === "true" ? ",+variants.metadata" : ""),
           ...queryParams,
         },
         headers,

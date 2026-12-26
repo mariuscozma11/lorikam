@@ -29,6 +29,9 @@ export default async function OrderCompletedTemplate({
             <span>Mulțumim!</span>
             <span>Comanda ta a fost plasată cu succes.</span>
           </Heading>
+          {process.env.LRK_WEBSITE_CHECKOUT_ENABLED === "true" && order.payment_status !== "captured" && (
+            <p>Cardul a fost autorizat. Încasarea se confirmă după acceptarea comenzii.</p>
+          )}
           <OrderDetails order={order} />
           <Heading level="h2" className="flex flex-row text-3xl-regular">
             Sumar

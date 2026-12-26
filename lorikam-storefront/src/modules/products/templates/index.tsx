@@ -41,7 +41,7 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
           ]}
           className="mb-6"
         />
-        <ProductDisplay product={product} region={region} />
+        <ProductDisplay product={product} region={region} lrkCheckout={process.env.LRK_WEBSITE_CHECKOUT_ENABLED === "true"} />
 
         {/* Description Section */}
         {product.description && (

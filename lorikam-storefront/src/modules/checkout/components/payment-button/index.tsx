@@ -2,6 +2,7 @@
 
 import { isManual, isStripeLike } from "@lib/constants"
 import { placeOrder } from "@lib/data/cart"
+import { verifyWebsiteCart } from "@lib/data/lrk-orders"
 import translateCheckoutError from "@lib/util/checkout-error"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@medusajs/ui"
@@ -38,11 +39,13 @@ const translateStripeError = (message: string | undefined): string => {
 
 type PaymentButtonProps = {
   cart: HttpTypes.StoreCart
+  lrkCheckout?: boolean
   "data-testid": string
 }
 
 const PaymentButton: React.FC<PaymentButtonProps> = ({
   cart,
+  lrkCheckout = false,
   "data-testid": dataTestId,
 }) => {
   const notReady =
@@ -59,11 +62,12 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
       return (
         <StripePaymentButton
           notReady={notReady}
+          lrkCheckout={lrkCheckout}
           cart={cart}
           data-testid={dataTestId}
         />
       )
-    case isManual(paymentSession?.provider_id):
+    case !lrkCheckout && isManual(paymentSession?.provider_id):
       return (
         <ManualTestPaymentButton notReady={notReady} data-testid={dataTestId} />
       )
@@ -75,10 +79,12 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
 const StripePaymentButton = ({
   cart,
   notReady,
+  lrkCheckout,
   "data-testid": dataTestId,
 }: {
   cart: HttpTypes.StoreCart
   notReady: boolean
+  lrkCheckout: boolean
   "data-testid"?: string
 }) => {
   const [submitting, setSubmitting] = useState(false)
@@ -118,6 +124,15 @@ const StripePaymentButton = ({
     if (!stripe || !elements || !card || !cart) {
       setSubmitting(false)
       return
+    }
+
+    if (lrkCheckout) {
+      const message = await verifyWebsiteCart().catch(() => "Verificarea comenzii este momentan indisponibilă.")
+      if (message) {
+        setErrorMessage(message)
+        setSubmitting(false)
+        return
+      }
     }
 
     await stripe

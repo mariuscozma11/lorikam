@@ -1,0 +1,52 @@
+
+import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { claimCheckout, pg, registerCheckout, resumeCheckout, settleCheckout, table } from "../../src/integrations/lrk-website/outbox"
+
+jest.setTimeout(180_000)
+
+medusaIntegrationTestRunner({
+  inApp: true,
+  testSuite: ({ getContainer }) => {
+    it("leases each row once, prioritizes new work and recovers after a worker stops", async () => {
+      const container = getContainer()
+      const db = pg(container)
+      await Promise.all([
+        registerCheckout(container, "cart_active", "pi_active"),
+        registerCheckout(container, "cart_active", "pi_active"),
+      ])
+      await expect(registerCheckout(container, "cart_active", "pi_other")).rejects.toThrow("deja asociat")
+      await expect(registerCheckout(container, "cart_other", "pi_active")).rejects.toThrow()
+      await registerCheckout(container, "cart_monitor", "pi_monitor")
+      await db(table).where({ id: "cart_monitor" }).update({ stage: "monitor", next_attempt_at: new Date(0) })
+
+      const attempts = await Promise.all([claimCheckout(db), claimCheckout(db)])
+      const lease = attempts.find(Boolean)!
+      expect(attempts.filter(Boolean)).toHaveLength(1)
+      expect(lease.id).toBe("cart_active")
+      const monitor = await claimCheckout(db, true)
+      expect(monitor?.id).toBe("cart_monitor")
+      expect(await claimCheckout(db)).toBeUndefined()
+      await db(table).where({ id: lease.id }).update({ lease_until: new Date(0) })
+
+      const replacement = await claimCheckout(pg(getContainer()))
+      expect(replacement?.id).toBe(lease.id)
+      expect(replacement?.lease).not.toBe(lease.lease)
+      await settleCheckout(db, lease, { stage: "paid" })
+      expect((await db(table).where({ id: lease.id }).first()).stage).toBe("waiting_order")
+      await settleCheckout(db, replacement!, { stage: "paid", processor: { imported: true } })
+      expect(await db(table).where({ id: lease.id }).first()).toMatchObject({
+        stage: "paid", lease: null, processor: { imported: true },
+      })
+      await db(table).where({ id: lease.id }).update({
+        stage: "incident", incident: "temporary", processor: { imported: true, resumeStage: "paid" },
+      })
+      const restarts = await Promise.all([resumeCheckout(db, lease.id), resumeCheckout(db, lease.id)])
+      expect(restarts.sort()).toEqual([false, true])
+      expect(await db(table).where({ id: lease.id }).first()).toMatchObject({
+        stage: "paid", incident: null, attempts: 0, processor: { imported: true },
+      })
+      await db(table).where({ id: lease.id }).update({ stage: "rejected" })
+      expect(await resumeCheckout(db, lease.id)).toBe(false)
+    })
+  },
+})

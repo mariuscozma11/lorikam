@@ -3,6 +3,7 @@ import {
   validateAndTransformBody,
   validateAndTransformQuery,
 } from "@medusajs/framework"
+import { authenticate } from "@medusajs/framework/http"
 import { createFindParams } from "@medusajs/medusa/api/utils/validators"
 import { UpdateShippingSettingsSchema } from "./admin/shipping-settings/validators"
 import {
@@ -41,12 +42,29 @@ import {
 import { UpsertSiteSettingSchema } from "./admin/site-settings/validators"
 import { ContactSchema } from "./store/contact/validators"
 import { rateLimitContact } from "./store/contact/rate-limit"
+import { stampInitialLrkCartLines, stampLrkCartLine, keepLrkCartLineOrigin, allowOnlyStripe } from "../integrations/lrk-website/cart-middleware"
 
 export const GetColorsSchema = createFindParams()
 
 export default defineMiddlewares({
   routes: [
     ...teamMiddlewares,
+    {
+      matcher: "/store/lrk-checkout/carts/:id/verify", method: "POST",
+      middlewares: [authenticate("customer", ["session", "bearer"], { allowUnauthenticated: true })],
+    },
+    {
+      matcher: "/store/lrk-orders/:id", method: "GET",
+      middlewares: [authenticate("customer", ["session", "bearer"])],
+    },
+    {
+      matcher: "/store/lrk-orders/:id/invoice", method: "GET",
+      middlewares: [authenticate("customer", ["session", "bearer"])],
+    },
+    { matcher: "/store/carts", method: "POST", middlewares: [stampInitialLrkCartLines] },
+    { matcher: "/store/carts/:id/line-items", method: "POST", middlewares: [stampLrkCartLine] },
+    { matcher: "/store/carts/:id/line-items/:line_id", method: "POST", middlewares: [keepLrkCartLineOrigin] },
+    { matcher: "/store/payment-collections/:id/payment-sessions", method: "POST", middlewares: [allowOnlyStripe] },
     {
       matcher: "/admin/shipping-settings",
       method: "POST",

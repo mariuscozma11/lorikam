@@ -24,6 +24,7 @@ type ProductActionsProps = {
   region: HttpTypes.StoreRegion
   disabled?: boolean
   onOptionsChange?: (options: Record<string, string | undefined>) => void
+  lrkCheckout?: boolean
 }
 
 const optionsAsKeymap = (
@@ -39,6 +40,7 @@ export default function ProductActions({
   product,
   disabled,
   onOptionsChange,
+  lrkCheckout = false,
 }: ProductActionsProps) {
   const router = useRouter()
   const pathname = usePathname()
@@ -50,15 +52,6 @@ export default function ProductActions({
   const [customizationValues, setCustomizationValues] = useState<Record<string, string>>({})
   const [customizationErrors, setCustomizationErrors] = useState<Record<string, string>>({})
   const countryCode = useParams().countryCode as string
-
-  // Extract customization fields from product metadata
-  const customizationFields = useMemo(() => {
-    const fields = product.metadata?.customization_fields
-    if (Array.isArray(fields)) {
-      return fields as CustomizationField[]
-    }
-    return []
-  }, [product.metadata])
 
   // If there is only 1 variant, preselect the options
   useEffect(() => {
@@ -78,6 +71,20 @@ export default function ProductActions({
       return isEqual(variantOptions, options)
     })
   }, [product.variants, options])
+
+  const customizationFields = useMemo(() => {
+    const local = product.metadata?.customization_fields
+    const configured = Array.isArray(local) ? local as CustomizationField[] : []
+    if (!lrkCheckout) return configured
+    const catalog = selectedVariant?.metadata?.lrk_catalog as { personalization_fields?: string[] } | undefined
+    const labels: Record<string, string> = { name: "Nume", number: "Număr", initials: "Inițiale" }
+    return (catalog?.personalization_fields ?? []).filter(key => Object.hasOwn(labels, key)).map(key => (
+      configured.find(field => field.key === key) ?? {
+        key, label: labels[key], type: key === "number" ? "number" as const : "text" as const,
+        required: false, maxLength: 200,
+      }
+    ))
+  }, [lrkCheckout, product.metadata, selectedVariant?.metadata])
 
   // Max quantity based on inventory
   const maxQuantity = useMemo(() => {
@@ -181,7 +188,9 @@ export default function ProductActions({
     // slug key into "Num R Tricou".
     const metadata = customizationFields.length > 0
       ? {
-          customizations: customizationValues,
+          customizations: lrkCheckout
+            ? Object.fromEntries(customizationFields.map(field => [field.key, customizationValues[field.key] ?? ""]))
+            : customizationValues,
           customization_labels: Object.fromEntries(
             customizationFields.map((f) => [f.key, f.label])
           ),

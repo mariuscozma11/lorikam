@@ -48,7 +48,11 @@ export default async function CheckoutForm({
   }
 
   const shippingMethods = await listCartShippingMethods(cart.id)
-  const paymentMethods = await listCartPaymentMethods(cart.region?.id ?? "")
+  const lrkCheckout = process.env.LRK_WEBSITE_CHECKOUT_ENABLED === "true"
+  const availablePaymentMethods = await listCartPaymentMethods(cart.region?.id ?? "")
+  const paymentMethods = lrkCheckout
+    ? availablePaymentMethods?.filter(provider => provider.id === "pp_stripe_stripe")
+    : availablePaymentMethods
 
   // The delivery step gates everything after it, so without shipping options
   // there is no usable form left to show.
@@ -71,7 +75,7 @@ export default async function CheckoutForm({
         <>
           <Payment cart={cart} availablePaymentMethods={paymentMethods} />
 
-          <Review cart={cart} />
+          <Review cart={cart} lrkCheckout={lrkCheckout} />
         </>
       ) : (
         <CheckoutUnavailable message="Nu am putut încărca metodele de plată. Adresa și livrarea alese rămân salvate, așa că poți relua pasul de plată în câteva momente." />

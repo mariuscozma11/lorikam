@@ -3,11 +3,14 @@ import { Modules } from "@medusajs/framework/utils"
 import { TEMPLATES } from "../modules/resend-notification/emails/templates"
 import { loadEmailOverrides } from "../modules/resend-notification/emails/load-overrides"
 import { isRetryableSendError } from "../modules/resend-notification/emails/send-errors"
+import { lrkReconciliationEnabled } from "../integrations/lrk-website/config"
+import { isManagedWebsiteOrder } from "../integrations/lrk-website/access"
 
 export default async function orderPlacedHandler({
   event: { data },
   container,
 }: SubscriberArgs<{ id: string }>) {
+  if (lrkReconciliationEnabled() && await isManagedWebsiteOrder(container, data.id)) return
   const logger = container.resolve("logger")
   const query = container.resolve("query")
   const notificationService = container.resolve(Modules.NOTIFICATION)

@@ -96,6 +96,7 @@ class ResendNotificationProviderService extends AbstractNotificationProviderServ
     const replyTo =
       clean(overrides.email_reply_to) ?? clean(overrides.company_email)
 
+    const deliveryKey = notification.data?.delivery_key
     try {
       const { data, error } = await this.client_.emails.send({
         from,
@@ -103,7 +104,7 @@ class ResendNotificationProviderService extends AbstractNotificationProviderServ
         ...(replyTo ? { replyTo } : {}),
         subject,
         html,
-      })
+      }, typeof deliveryKey === "string" ? { idempotencyKey: deliveryKey } : undefined)
 
       if (error) {
         // `error.name` is Resend's own error type (rate_limit_exceeded,

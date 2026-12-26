@@ -52,6 +52,7 @@ export default async function orderPlacedMerchantHandler({
       "items.product_title",
       "items.variant_title",
       "items.quantity",
+      "items.detail.quantity",
       "items.unit_price",
       // Personalisation (name, number, …) is stored on the line item's
       // metadata by the storefront. It is the whole reason this email exists:
@@ -79,7 +80,9 @@ export default async function orderPlacedMerchantHandler({
   })
 
   const order = orders?.[0]
-    ? { ...orders[0], ...(totalsRows?.[0] ?? {}) }
+    ? { ...orders[0], ...(totalsRows?.[0] ?? {}), items: orders[0].items?.flatMap(item => item ? [{
+      ...item, quantity: item.detail?.quantity ?? item.quantity,
+    }] : []) }
     : undefined
   if (!order) {
     // Nothing to retry against: either the id is wrong or the order is gone.

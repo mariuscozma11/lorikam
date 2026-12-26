@@ -2,6 +2,8 @@ import { loadEnv, defineConfig } from "@medusajs/framework/utils";
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd());
 
+import { lrkReconciliationEnabled } from "./src/integrations/lrk-website/config"
+
 const isProduction = process.env.NODE_ENV === "production";
 
 // Notification provider: Resend when a key is set, otherwise the local
@@ -31,7 +33,9 @@ const notificationProvider = hasResend
 const stripeProviders = process.env.STRIPE_API_KEY
   ? [
       {
-        resolve: "@medusajs/medusa/payment-stripe",
+        resolve: lrkReconciliationEnabled()
+          ? "./src/modules/lrk-stripe"
+          : "@medusajs/medusa/payment-stripe",
         id: "stripe",
         options: {
           apiKey: process.env.STRIPE_API_KEY,
@@ -172,6 +176,9 @@ module.exports = defineConfig({
   },
   modules: [
     ...redisInfraModules,
+    {
+      resolve: "./src/modules/lrk-website",
+    },
     {
       resolve: "./src/modules/shipping-settings",
     },

@@ -85,7 +85,7 @@ medusaIntegrationTestRunner({
         const image = "https://example.test/medusa-product.jpg"
         await updateProductsWorkflow(container).run({
           input: { products: [{ id, status: ProductStatus.PUBLISHED,
-            description: "Descrierea magazinului", images: [{ url: image }] }] },
+            title: "Titlul magazinului", description: "Descrierea magazinului", images: [{ url: image }] }] },
         })
         await updateProductVariantsWorkflow(container).run({
           input: { product_variants: [{
@@ -102,6 +102,7 @@ medusaIntegrationTestRunner({
         }] }
         expect((await syncLrkCatalog(container)).products[0]).toMatchObject({ id, variants: 35, status: ProductStatus.PUBLISHED })
         const edited = await products.retrieveProduct(id, { relations: ["images", "variants", "variants.options"] })
+        expect(edited.title).toBe("Titlul magazinului")
         expect(edited.description).toBe("Descrierea magazinului")
         expect(edited.images.map(row => row.url)).toEqual([image])
         expect(edited.variants.some(row => row.id === removed.id)).toBe(false)
