@@ -221,6 +221,9 @@ export default defineRailway(() => {
       STRIPE_API_KEY: preserve(),
       STRIPE_WEBHOOK_SECRET: preserve(),
       RESEND_API_KEY: preserve(),
+      LRK_MANAGEMENT_URL: preserve(),
+      LRK_WEBSITE_INTEGRATION_TOKEN: preserve(),
+      LRK_CATALOG_AUTO_SYNC: preserve(),
     },
   });
 
