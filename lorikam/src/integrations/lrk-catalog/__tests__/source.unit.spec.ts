@@ -7,7 +7,7 @@ const token = "synthetic-token-for-catalog-tests-only"
 describe("LRK catalog source", () => {
   it("uses the service token and last ETag without following redirects", async () => {
     const request = jest.fn(async () => new Response(null, { status: 304 }))
-    await expect(fetchCatalog({ origin, token }, '"etag"', request)).resolves.toBeNull()
+    await expect(fetchCatalog({ origin, token }, { etag: '"etag"', fetcher: request })).resolves.toBeNull()
     expect(request).toHaveBeenCalledWith(
       new URL("/website-integration/v1/catalog", origin),
       expect.objectContaining({ redirect: "error", headers: {
@@ -19,8 +19,8 @@ describe("LRK catalog source", () => {
   it("rejects unavailable or malformed exports and only accepts a complete snapshot", async () => {
     const unavailable = async () => Response.json({ error: "Unconfigured" }, { status: 503 })
     const malformed = async () => Response.json({ revision: "a" })
-    await expect(fetchCatalog({ origin, token }, undefined, unavailable)).rejects.toThrow("HTTP 503")
-    await expect(fetchCatalog({ origin, token }, undefined, malformed)).rejects.toThrow("invalid catalog snapshot")
+    await expect(fetchCatalog({ origin, token }, { fetcher: unavailable })).rejects.toThrow("HTTP 503")
+    await expect(fetchCatalog({ origin, token }, { fetcher: malformed })).rejects.toThrow("invalid catalog snapshot")
     expect(() => parseCatalog({ revision: "a", listings: [
       { id: "p1", title: "Test", type: "product", published: true, variants: [] },
     ] })).toThrow("inconsistent")

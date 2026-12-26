@@ -5,10 +5,9 @@ import { SITE_SETTING_MODULE } from "../../modules/site-setting"
 import type SiteSettingModuleService from "../../modules/site-setting/service"
 import { upsertSiteSettingWorkflow } from "../../workflows/site-setting"
 import { EXTERNAL_ID_PREFIX, externalId, initialHandle, projectListing } from "./projection"
-import { fetchCatalog, readSourceConfig, type LrkListing } from "./source"
+import { fetchCatalog, LRK_CATALOG_LOCK, readSourceConfig, type LrkListing } from "./source"
 
 const etagKey = "lrk_catalog_etag_v1"
-const lockKey = "lorikam-lrk-catalog"
 const relations = ["options", "options.values", "variants", "variants.options"]
 
 type Selection = { listingId: string } | { title: string }
@@ -107,9 +106,9 @@ export async function syncLrkCatalog(container: MedusaContainer, selection?: Sel
   const productService = container.resolve(Modules.PRODUCT)
   const settings = container.resolve<SiteSettingModuleService>(SITE_SETTING_MODULE)
 
-  return locking.execute(lockKey, async () => {
+  return locking.execute(LRK_CATALOG_LOCK, async () => {
     const [checkpoint] = selection ? [] : await settings.listSiteSettings({ key: etagKey })
-    const snapshot = await fetchCatalog(config, storedEtag(checkpoint?.value, config.origin))
+    const snapshot = await fetchCatalog(config, { etag: storedEtag(checkpoint?.value, config.origin) })
     if (!snapshot) return { unchanged: true, withdrawn: 0, products: [] as SyncedProduct[] }
 
     const active = selection

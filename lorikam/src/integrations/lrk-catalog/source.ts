@@ -14,22 +14,23 @@ const variant = z.object({
   personalizationFields: z.array(z.enum(["name", "number", "initials"])),
   contentVersion,
 })
-const listing = z.object({
+export const lrkListingSchema = z.object({
   id,
   type: z.enum(["product", "design"]),
-  title: z.string().trim().min(1),
+  title: z.string().refine(value => value.trim().length > 0),
   published: z.boolean(),
   variants: z.array(variant).max(500),
 })
 const catalog = z.object({
   revision: z.string().min(1),
-  listings: z.array(listing),
+  listings: z.array(lrkListingSchema),
 })
 
-export type LrkListing = z.infer<typeof listing>
+export type LrkListing = z.infer<typeof lrkListingSchema>
 export type LrkVariant = z.infer<typeof variant>
+export const LRK_CATALOG_LOCK = "lorikam-lrk-catalog"
 
-export function parseCatalog(payload: unknown) {
+export function parseCatalog(payload: unknown, preserveTitles = false) {
   const parsed = catalog.safeParse(payload)
   if (!parsed.success) {
     throw new Error("LRK returned an invalid catalog snapshot.")
@@ -44,6 +45,7 @@ export function parseCatalog(payload: unknown) {
       throw new Error("LRK returned inconsistent catalog listings.")
     }
     listings.add(row.id)
+    if (!preserveTitles) row.title = row.title.trim()
   }
   return parsed.data
 }
@@ -71,8 +73,11 @@ export function readSourceConfig(env = process.env) {
 
 export async function fetchCatalog(
   { origin, token }: ReturnType<typeof readSourceConfig>,
-  etag?: string,
-  fetcher: typeof fetch = fetch
+  { etag, fetcher = fetch, preserveTitles = false }: {
+    etag?: string
+    fetcher?: typeof fetch
+    preserveTitles?: boolean
+  } = {},
 ) {
   const headers: Record<string, string> = {
     Accept: "application/json",
@@ -88,5 +93,5 @@ export async function fetchCatalog(
   if (response.status !== 200) {
     throw new Error(`LRK catalog request failed (HTTP ${response.status}).`)
   }
-  return { ...parseCatalog(await response.json()), etag: response.headers.get("etag") }
+  return { ...parseCatalog(await response.json(), preserveTitles), etag: response.headers.get("etag") }
 }
