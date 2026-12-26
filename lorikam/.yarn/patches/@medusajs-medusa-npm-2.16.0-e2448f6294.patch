@@ -1,0 +1,52 @@
+diff --git a/dist/loaders/admin.js b/dist/loaders/admin.js
+index 959eac7b2b19c8e4eea870359cd17521d9a1ebe6..612c0812e30f569d090e9ab89459dbba3256e185 100644
+--- a/dist/loaders/admin.js
++++ b/dist/loaders/admin.js
+@@ -44,13 +44,43 @@ async function adminLoader({ app, configModule, rootDirectory, plugins, }) {
+ async function initDevelopmentServer(app, options) {
+     const { develop } = await import("@medusajs/admin-bundler");
+     const adminMiddleware = await develop(options);
+-    app.use(options.path, adminMiddleware);
+-    return app;
++    return mountAdmin(app, options, adminMiddleware, true);
+ }
+ async function serveProductionBuild(app, options) {
+     const { serve } = await import("@medusajs/admin-bundler");
+     const adminRoute = await serve(options);
+-    app.use(options.path, adminRoute);
++    return mountAdmin(app, options, adminRoute);
++}
++function mountAdmin(app, options, adminRouter, development = false) {
++    if (options.path === "/app") {
++        // Use the HTTP Host forwarded to this backend, ignoring X-Forwarded-Host.
++        const isRootLoginHost = (req) => req.get("host")?.toLowerCase().replace(/:\d+$/, "") === "magazin.lorikam.com";
++        app.get("/app/login", (req, res, next) => {
++            if (!isRootLoginHost(req)) {
++                return next();
++            }
++            res.set("Cache-Control", "no-store");
++            return res.redirect(302, "/" + req.url.slice(req.path.length));
++        });
++        app.get("/", (req, res, next) => {
++            if (!isRootLoginHost(req)) {
++                return next();
++            }
++            if (!development) {
++                return adminRouter(req, res, next);
++            }
++            // Let the same Vite router transform its index for the /app base.
++            const { url, originalUrl } = req;
++            req.url = "/index.html";
++            req.originalUrl = "/app/login";
++            return adminRouter(req, res, (error) => {
++                req.url = url;
++                req.originalUrl = originalUrl;
++                next(error);
++            });
++        });
++    }
++    app.use(options.path, adminRouter);
+     return app;
+ }
+ //# sourceMappingURL=admin.js.map
+\ No newline at end of file

@@ -39,6 +39,8 @@ ENV NODE_OPTIONS=--max-http-header-size=65536
 # medusa build outputs a self-contained server (with its own yarn.lock +
 # package.json) in .medusa/server
 COPY --from=builder /app/.medusa/server ./
+# The generated lockfile still resolves patches from the project directory.
+COPY --from=builder /app/.yarn/patches ./.yarn/patches
 
 # Install deps with Yarn (project uses Yarn 4 / node-modules linker).
 # .medusa/server ships no .yarnrc.yml, so set the linker explicitly —

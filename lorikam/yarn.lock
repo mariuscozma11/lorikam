@@ -2872,6 +2872,53 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@medusajs/dashboard@patch:@medusajs/dashboard@npm%3A2.16.0#~/.yarn/patches/@medusajs-dashboard-npm-2.16.0-57a9311a94.patch":
+  version: 2.16.0
+  resolution: "@medusajs/dashboard@patch:@medusajs/dashboard@npm%3A2.16.0#~/.yarn/patches/@medusajs-dashboard-npm-2.16.0-57a9311a94.patch::version=2.16.0&hash=6b5185"
+  dependencies:
+    "@ariakit/react": "npm:^0.4.15"
+    "@babel/runtime": "npm:^7.26.10"
+    "@dnd-kit/core": "npm:^6.1.0"
+    "@dnd-kit/sortable": "npm:^8.0.0"
+    "@dnd-kit/utilities": "npm:^3.2.2"
+    "@hookform/error-message": "npm:^2.0.1"
+    "@hookform/resolvers": "npm:3.4.2"
+    "@medusajs/admin-shared": "npm:2.16.0"
+    "@medusajs/icons": "npm:2.16.0"
+    "@medusajs/js-sdk": "npm:2.16.0"
+    "@medusajs/ui": "npm:4.1.16"
+    "@radix-ui/react-dialog": "npm:1.1.4"
+    "@radix-ui/react-dismissable-layer": "npm:1.1.4"
+    "@tanstack/react-query": "npm:5.64.2"
+    "@tanstack/react-table": "npm:8.20.5"
+    "@tanstack/react-virtual": "npm:^3.8.3"
+    "@uiw/react-json-view": "npm:^2.0.0-alpha.17"
+    cmdk: "npm:^0.2.0"
+    copy-to-clipboard: "npm:^3.3.3"
+    date-fns: "npm:^3.6.0"
+    i18next: "npm:23.7.11"
+    i18next-browser-languagedetector: "npm:7.2.0"
+    lodash.debounce: "npm:^4.0.8"
+    lodash.isequal: "npm:^4.5.0"
+    match-sorter: "npm:^6.3.4"
+    motion: "npm:^11.15.0"
+    qrcode: "npm:^1.5.4"
+    qs: "npm:^6.12.1"
+    radix-ui: "npm:1.1.2"
+    react: "npm:^18.3.1"
+    react-country-flag: "npm:^3.1.0"
+    react-currency-input-field: "npm:^3.6.11"
+    react-dom: "npm:^18.3.1"
+    react-helmet-async: "npm:^2.0.5"
+    react-hook-form: "npm:7.49.1"
+    react-i18next: "npm:13.5.0"
+    react-jwt: "npm:^1.2.0"
+    react-router-dom: "npm:6.30.4"
+    zod: "npm:4.2.0"
+  checksum: 10c0/be12ae57f20cd9b062922e7b05857bb89ddd2a7b018a75d12f098987339fccba24dc192d8bf0fe187ddc960aef5e9da00d0ef5729c34cf1a19baf5c981c00f73
+  languageName: node
+  linkType: hard
+
 "@medusajs/deps@npm:2.16.0":
   version: 2.16.0
   resolution: "@medusajs/deps@npm:2.16.0"
@@ -3220,6 +3267,97 @@ __metadata:
     yalc:
       optional: true
   checksum: 10c0/2c1159064028054c938888f71a31433db09c35281d6464ff7b8b64c9ae277e6b88656a45b51d7c9824efcc6a274936abdc7ac02822c5a1ed9bbdafb5b557b554
+  languageName: node
+  linkType: hard
+
+"@medusajs/medusa@patch:@medusajs/medusa@npm%3A2.16.0#~/.yarn/patches/@medusajs-medusa-npm-2.16.0-e2448f6294.patch":
+  version: 2.16.0
+  resolution: "@medusajs/medusa@patch:@medusajs/medusa@npm%3A2.16.0#~/.yarn/patches/@medusajs-medusa-npm-2.16.0-e2448f6294.patch::version=2.16.0&hash=ba4761"
+  dependencies:
+    "@inquirer/checkbox": "npm:^2.3.11"
+    "@inquirer/confirm": "npm:^2.0.17"
+    "@inquirer/input": "npm:^2.2.9"
+    "@medusajs/admin-bundler": "npm:2.16.0"
+    "@medusajs/analytics": "npm:2.16.0"
+    "@medusajs/analytics-local": "npm:2.16.0"
+    "@medusajs/analytics-posthog": "npm:2.16.0"
+    "@medusajs/api-key": "npm:2.16.0"
+    "@medusajs/auth": "npm:2.16.0"
+    "@medusajs/auth-emailpass": "npm:2.16.0"
+    "@medusajs/auth-github": "npm:2.16.0"
+    "@medusajs/auth-google": "npm:2.16.0"
+    "@medusajs/cache-inmemory": "npm:2.16.0"
+    "@medusajs/cache-redis": "npm:2.16.0"
+    "@medusajs/caching": "npm:2.16.0"
+    "@medusajs/caching-redis": "npm:2.16.0"
+    "@medusajs/cart": "npm:2.16.0"
+    "@medusajs/core-flows": "npm:2.16.0"
+    "@medusajs/currency": "npm:2.16.0"
+    "@medusajs/customer": "npm:2.16.0"
+    "@medusajs/draft-order": "npm:2.16.0"
+    "@medusajs/event-bus-local": "npm:2.16.0"
+    "@medusajs/event-bus-redis": "npm:2.16.0"
+    "@medusajs/file": "npm:2.16.0"
+    "@medusajs/file-local": "npm:2.16.0"
+    "@medusajs/file-s3": "npm:2.16.0"
+    "@medusajs/fulfillment": "npm:2.16.0"
+    "@medusajs/fulfillment-manual": "npm:2.16.0"
+    "@medusajs/index": "npm:2.16.0"
+    "@medusajs/inventory": "npm:2.16.0"
+    "@medusajs/link-modules": "npm:2.16.0"
+    "@medusajs/locking": "npm:2.16.0"
+    "@medusajs/locking-postgres": "npm:2.16.0"
+    "@medusajs/locking-redis": "npm:2.16.0"
+    "@medusajs/notification": "npm:2.16.0"
+    "@medusajs/notification-local": "npm:2.16.0"
+    "@medusajs/notification-sendgrid": "npm:2.16.0"
+    "@medusajs/order": "npm:2.16.0"
+    "@medusajs/payment": "npm:2.16.0"
+    "@medusajs/payment-stripe": "npm:2.16.0"
+    "@medusajs/pricing": "npm:2.16.0"
+    "@medusajs/product": "npm:2.16.0"
+    "@medusajs/promotion": "npm:2.16.0"
+    "@medusajs/rbac": "npm:2.16.0"
+    "@medusajs/region": "npm:2.16.0"
+    "@medusajs/sales-channel": "npm:2.16.0"
+    "@medusajs/settings": "npm:2.16.0"
+    "@medusajs/stock-location": "npm:2.16.0"
+    "@medusajs/store": "npm:2.16.0"
+    "@medusajs/tax": "npm:2.16.0"
+    "@medusajs/telemetry": "npm:2.16.0"
+    "@medusajs/translation": "npm:2.16.0"
+    "@medusajs/user": "npm:2.16.0"
+    "@medusajs/workflow-engine-inmemory": "npm:2.16.0"
+    "@medusajs/workflow-engine-redis": "npm:2.16.0"
+    boxen: "npm:^5.0.1"
+    chalk: "npm:^4.1.2"
+    chokidar: "npm:^4.0.3"
+    compression: "npm:^1.8.0"
+    express: "npm:^4.21.0"
+    fs-exists-cached: "npm:^1.0.0"
+    jsonwebtoken: "npm:^9.0.2"
+    multer: "npm:^2.0.2"
+    node-schedule: "npm:^2.1.1"
+    qs: "npm:^6.12.1"
+    request-ip: "npm:^3.3.0"
+    slugify: "npm:^1.6.6"
+    uuid: "npm:^11.1.1"
+  peerDependencies:
+    "@medusajs/framework": 2.16.0
+    "@swc/core": ^1.7.28
+    posthog-node: ^5.11.0
+    react-dom: ^18.3.1
+    yalc: ^1.0.0-pre.53
+  peerDependenciesMeta:
+    "@swc/core":
+      optional: true
+    posthog-node:
+      optional: true
+    react-dom:
+      optional: true
+    yalc:
+      optional: true
+  checksum: 10c0/1e4d895bc28ae4cef5b61c747e6dba0f82c1391b0f82fc7afc6c181d17f83b3709fafb91485c0225b34e3d061a75c51baae8bc18e8ab561280f287bd0f81e65b
   languageName: node
   linkType: hard
 
@@ -14055,7 +14193,7 @@ __metadata:
     "@medusajs/admin-sdk": "npm:2.16.0"
     "@medusajs/cli": "npm:2.16.0"
     "@medusajs/framework": "npm:2.16.0"
-    "@medusajs/medusa": "npm:2.16.0"
+    "@medusajs/medusa": "patch:@medusajs/medusa@npm%3A2.16.0#~/.yarn/patches/@medusajs-medusa-npm-2.16.0-e2448f6294.patch"
     "@medusajs/test-utils": "npm:2.16.0"
     "@swc/core": "npm:^1.7.28"
     "@swc/jest": "npm:^0.2.36"
