@@ -1,5 +1,6 @@
 "use client"
 
+import { checkoutPhoneError } from "@lib/util/checkout-phone"
 import { setAddresses } from "@lib/data/cart"
 import compareAddresses from "@lib/util/compare-addresses"
 import { CheckCircleSolid } from "@medusajs/icons"
@@ -8,7 +9,7 @@ import { Heading, Text, useToggleState } from "@medusajs/ui"
 import Divider from "@modules/common/components/divider"
 import Spinner from "@modules/common/icons/spinner"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useActionState } from "react"
+import { useActionState, useState } from "react"
 import BillingAddress from "../billing_address"
 import ErrorMessage from "../error-message"
 import ShippingAddress from "../shipping-address"
@@ -17,9 +18,11 @@ import { SubmitButton } from "../submit-button"
 const Addresses = ({
   cart,
   customer,
+  pickup = false,
 }: {
   cart: HttpTypes.StoreCart | null
   customer: HttpTypes.StoreCustomer | null
+  pickup?: boolean
 }) => {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -38,6 +41,7 @@ const Addresses = ({
   }
 
   const [message, formAction] = useActionState(setAddresses, null)
+  const [phoneError, setPhoneError] = useState<string>()
 
   return (
     <div className="bg-white">
@@ -46,7 +50,7 @@ const Addresses = ({
           level="h2"
           className="flex flex-row text-3xl-regular gap-x-2 items-baseline"
         >
-          Adresa de livrare
+          {pickup ? "Date de contact și facturare" : "Adresa de livrare"}
           {!isOpen && <CheckCircleSolid />}
         </Heading>
         {!isOpen && cart?.shipping_address && (
@@ -62,7 +66,14 @@ const Addresses = ({
         )}
       </div>
       {isOpen ? (
-        <form action={formAction}>
+        <form action={formAction} onSubmit={event => {
+          const error = checkoutPhoneError(new FormData(event.currentTarget).get("shipping_address.phone"))
+          setPhoneError(error)
+          if (error) {
+            event.preventDefault()
+            event.currentTarget.querySelector<HTMLInputElement>('[name="shipping_address.phone"]')?.focus()
+          }
+        }}>
           <div className="pb-8">
             <ShippingAddress
               customer={customer}
@@ -86,7 +97,7 @@ const Addresses = ({
             <SubmitButton className="mt-6" data-testid="submit-address-button">
               Continuă către livrare
             </SubmitButton>
-            <ErrorMessage error={message} data-testid="address-error-message" />
+            <ErrorMessage error={phoneError ?? message} data-testid="address-error-message" />
           </div>
         </form>
       ) : (
@@ -95,7 +106,7 @@ const Addresses = ({
             {cart && cart.shipping_address ? (
               <div className="flex items-start gap-x-8">
                 <div className="flex items-start gap-x-1 w-full">
-                  <div
+                  {!pickup && <div
                     className="flex flex-col w-1/3"
                     data-testid="shipping-address-summary"
                   >
@@ -117,7 +128,7 @@ const Addresses = ({
                     <Text className="txt-medium text-ui-fg-subtle">
                       {cart.shipping_address.country_code?.toUpperCase()}
                     </Text>
-                  </div>
+                  </div>}
 
                   <div
                     className="flex flex-col w-1/3 "
@@ -142,7 +153,7 @@ const Addresses = ({
                       Adresa de facturare
                     </Text>
 
-                    {sameAsBilling ? (
+                    {sameAsBilling && !pickup ? (
                       <Text className="txt-medium text-ui-fg-subtle">
                         Adresa de facturare este aceeași cu cea de livrare.
                       </Text>

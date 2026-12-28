@@ -4,6 +4,7 @@ import type {
 } from "@medusajs/framework/http"
 import { renderEmail } from "../../../../modules/resend-notification/emails/templates"
 import { loadEmailOverrides } from "../../../../modules/resend-notification/emails/load-overrides"
+import { previewBrandImages } from "../../../../modules/resend-notification/emails/brand-images"
 import { SAMPLES } from "../samples"
 
 export const GET = async (
@@ -33,5 +34,5 @@ export const GET = async (
 
   const { subject, html } = renderEmail(template, { ...sample, overrides })
 
-  res.json({ template, subject, html })
+  res.json({ template, subject, html: previewBrandImages(html) })
 }

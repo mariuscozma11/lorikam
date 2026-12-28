@@ -42,7 +42,7 @@ import {
 import { UpsertSiteSettingSchema } from "./admin/site-settings/validators"
 import { ContactSchema } from "./store/contact/validators"
 import { rateLimitContact } from "./store/contact/rate-limit"
-import { stampInitialLrkCartLines, stampLrkCartLine, keepLrkCartLineOrigin, allowOnlyStripe } from "../integrations/lrk-website/cart-middleware"
+import { stampInitialLrkCartLines, stampLrkCartLine, keepLrkCartLineOrigin, allowOnlyStripe, requireCartPhoneForPayment, stampHandoff } from "../integrations/lrk-website/cart-middleware"
 
 export const GetColorsSchema = createFindParams()
 
@@ -64,7 +64,8 @@ export default defineMiddlewares({
     { matcher: "/store/carts", method: "POST", middlewares: [stampInitialLrkCartLines] },
     { matcher: "/store/carts/:id/line-items", method: "POST", middlewares: [stampLrkCartLine] },
     { matcher: "/store/carts/:id/line-items/:line_id", method: "POST", middlewares: [keepLrkCartLineOrigin] },
-    { matcher: "/store/payment-collections/:id/payment-sessions", method: "POST", middlewares: [allowOnlyStripe] },
+    { matcher: "/store/carts/:id/shipping-methods", method: "POST", middlewares: [stampHandoff] },
+    { matcher: "/store/payment-collections/:id/payment-sessions", method: "POST", middlewares: [allowOnlyStripe, requireCartPhoneForPayment] },
     {
       matcher: "/admin/shipping-settings",
       method: "POST",

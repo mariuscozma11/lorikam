@@ -19,10 +19,11 @@ jobs:
         image: postgres:16-alpine
         env:
           POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: lrk_stage_synthetic
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres"
+          --health-cmd "pg_isready -U postgres -d lrk_stage_synthetic"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -43,12 +44,15 @@ jobs:
       - name: Unit tests
         run: yarn test:unit
       - name: HTTP integration tests (isolated PostgreSQL)
-        run: yarn test:integration:http
+        run: |
+          : "${LRK_STAGE_TEST_DB:?LRK stage mail test database is required}"
+          yarn test:integration:http
         env:
           DB_HOST: localhost
           DB_PORT: 5432
           DB_USERNAME: postgres
           DB_PASSWORD: postgres
+          LRK_STAGE_TEST_DB: postgresql://postgres:postgres@127.0.0.1:5432/lrk_stage_synthetic
 
   storefront:
     name: Storefront (typecheck)

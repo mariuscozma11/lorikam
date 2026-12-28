@@ -1,3 +1,5 @@
+import { isPickupMethod, pickupLocation } from "@lib/util/checkout-handoff"
+import PickupLocation from "../pickup-location"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
 import { Heading, Text } from "@medusajs/ui"
@@ -9,35 +11,39 @@ type ShippingDetailsProps = {
 }
 
 const ShippingDetails = ({ order }: ShippingDetailsProps) => {
+  const method = order.shipping_methods?.[0]
+  const pickup = isPickupMethod(method)
   return (
     <div>
       <Heading level="h2" className="flex flex-row text-3xl-regular my-6">
-        Livrare
+        {pickup ? "Ridicare personal\u0103" : "Livrare"}
       </Heading>
-      <div className="flex items-start gap-x-8">
-        <div
-          className="flex flex-col w-1/3"
-          data-testid="shipping-address-summary"
-        >
-          <Text className="txt-medium-plus text-ui-fg-base mb-1">
-            Adresă de livrare
-          </Text>
-          <Text className="txt-medium text-ui-fg-subtle">
-            {order.shipping_address?.first_name}{" "}
-            {order.shipping_address?.last_name}
-          </Text>
-          <Text className="txt-medium text-ui-fg-subtle">
-            {order.shipping_address?.address_1}{" "}
-            {order.shipping_address?.address_2}
-          </Text>
-          <Text className="txt-medium text-ui-fg-subtle">
-            {order.shipping_address?.postal_code},{" "}
-            {order.shipping_address?.city}
-          </Text>
-          <Text className="txt-medium text-ui-fg-subtle">
-            {order.shipping_address?.country_code?.toUpperCase()}
-          </Text>
-        </div>
+      <div className="flex flex-wrap items-start gap-6">
+        {pickup ? <PickupLocation location={pickupLocation()} /> : (
+          <div
+            className="flex flex-col w-1/3"
+            data-testid="shipping-address-summary"
+          >
+            <Text className="txt-medium-plus text-ui-fg-base mb-1">
+              Adresă de livrare
+            </Text>
+            <Text className="txt-medium text-ui-fg-subtle">
+              {order.shipping_address?.first_name}{" "}
+              {order.shipping_address?.last_name}
+            </Text>
+            <Text className="txt-medium text-ui-fg-subtle">
+              {order.shipping_address?.address_1}{" "}
+              {order.shipping_address?.address_2}
+            </Text>
+            <Text className="txt-medium text-ui-fg-subtle">
+              {order.shipping_address?.postal_code},{" "}
+              {order.shipping_address?.city}
+            </Text>
+            <Text className="txt-medium text-ui-fg-subtle">
+              {order.shipping_address?.country_code?.toUpperCase()}
+            </Text>
+          </div>
+        )}
 
         <div
           className="flex flex-col w-1/3 "
@@ -56,9 +62,9 @@ const ShippingDetails = ({ order }: ShippingDetailsProps) => {
         >
           <Text className="txt-medium-plus text-ui-fg-base mb-1">Metodă</Text>
           <Text className="txt-medium text-ui-fg-subtle">
-            {(order as any).shipping_methods[0]?.name} (
+            {method?.name} (
             {convertToLocale({
-              amount: order.shipping_methods?.[0].total ?? 0,
+              amount: method?.total ?? 0,
               currency_code: order.currency_code,
             })}
             )

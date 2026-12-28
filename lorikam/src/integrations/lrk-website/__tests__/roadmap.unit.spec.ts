@@ -1,3 +1,6 @@
+import { renderEmail, TEMPLATES } from "../../../modules/resend-notification/emails/templates"
+import { checkoutPhoneError } from "../checkout-phone"
+import { isPickupOption, pickupLocation } from "../handoff"
 
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { orderEnvelope, getOrderState, orderFromCart } from "../order"
@@ -54,7 +57,7 @@ function intent(status = "requires_capture"): StripeIntent {
 }
 function services() {
   const lrk = { capabilities: jest.fn(), importOrder: jest.fn(), payment: jest.fn(), refund: jest.fn(),
-    progress: jest.fn(), invoice: jest.fn(), invoicePdf: jest.fn() } satisfies ReturnType<typeof lrkClient>
+    stageEvents: jest.fn(), progress: jest.fn(), invoice: jest.fn(), invoicePdf: jest.fn() } satisfies ReturnType<typeof lrkClient>
   const stripe = { intent: jest.fn().mockResolvedValue(intent()), refunds: jest.fn().mockResolvedValue([]) } satisfies ReturnType<typeof stripeReader>
   return { lrk, stripe }
 }
@@ -171,4 +174,74 @@ it("checks account ownership before reading the queue and validates the PDF body
   expect(scope.resolve).toHaveBeenCalledTimes(1)
   await expect(pdfBytes(new Response("%PDF-1.7 synthetic"))).resolves.toEqual(Buffer.from("%PDF-1.7 synthetic"))
   await expect(pdfBytes(new Response("<html>wrong</html>"))).rejects.toThrow("Invalid LRK invoice format")
+})
+
+describe("checkout handoff and contact", () => {
+  it.each([" 0712 345 678 ", "021-123-4567", "+40 (712) 345 678", "0044 20 7946 0958", "+1 (202) 555-0123"])(
+    "accepts a formatted checkout phone %s",
+    (phone) => expect(checkoutPhoneError(phone)).toBeUndefined()
+  )
+
+  it.each([undefined, null, "", "   ", "0712abc678", "+40 07 123", "+0123456789", "07123456789"])(
+    "rejects a missing or invalid checkout phone %s",
+    (phone) => expect(checkoutPhoneError(phone)).toEqual(expect.any(String))
+  )
+
+  it("uses the shipping option code and keeps the checkout phone for pickup with separate billing", () => {
+    const service_zone = { fulfillment_set: { type: "shipping" } }
+    expect(isPickupOption({ service_zone, type: { code: "pickup" } })).toBe(true)
+    expect(isPickupOption({ service_zone, type: { code: "cargus" } })).toBe(false)
+    const result = orderEnvelope({ ...order, billing_address: { ...party, phone: "" },
+      shipping_address: { ...party, phone: "+40 712 345 678" } }, amounts, reference, true)
+    expect(result.buyer.phone).toBe("+40 712 345 678")
+    expect(result.delivery.method).toBe("pickup")
+    expect(result.delivery.address).toBeUndefined()
+    const location = pickupLocation()
+    expect(new URL(location.waze).searchParams.get("q")).toBe(location.address)
+    expect(new URL(location.googleMaps).searchParams.get("query")).toBe(location.address)
+  })
+})
+
+it("renders pickup and courier confirmations using the editable Website email frame", () => {
+  const product = { display_id: 501, currency_code: "ron", shipping_address: { address_1: "Adresa clientului" } }
+  const guestUrl = "https://www.lorikam.com/ro/order-progress#synthetic"
+  const pickup = renderEmail(TEMPLATES.ORDER_PLACED, { order: { ...product, isPickup: true }, progress_url: guestUrl })
+  expect(pickup.html).toContain(guestUrl)
+  expect(pickup.html).toContain(pickupLocation().address)
+  expect(pickup.html).toContain(pickupLocation().hours)
+  expect(pickup.html).toContain("Google Maps")
+  expect(pickup.html).toContain("Waze")
+  expect(pickup.html).not.toContain("Adresa clientului")
+  expect(pickup.html).toContain("border-top:3px solid #fcc900")
+  const accountUrl = "https://www.lorikam.com/ro/account/orders/details/order_qa"
+  const courier = renderEmail(TEMPLATES.ORDER_PLACED, { order: product, progress_url: accountUrl })
+  expect(courier.html).toContain(accountUrl)
+  expect(courier.html).toContain("Adresa clientului")
+  expect(courier.html).not.toContain("Google Maps")
+})
+
+it("skips courier notifications for pickup and keeps them for Cargus", async () => {
+  const { sendOrderEmail: send } = jest.requireActual<typeof import("../../../modules/resend-notification/emails/send-order-email")>(
+    "../../../modules/resend-notification/emails/send-order-email"
+  )
+  const createNotifications = jest.fn()
+  const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() }
+  const graph = jest.fn()
+    .mockResolvedValueOnce({ data: [{ id: "order_pickup", email: "fixture@example.test",
+      shipping_methods: [{ shipping_option_id: "option_pickup" }] }] })
+    .mockResolvedValueOnce({ data: [{ id: "option_pickup", type: { code: "pickup" } }] })
+    .mockResolvedValueOnce({ data: [{ id: "order_pickup", email: "fixture@example.test",
+      shipping_methods: [{ shipping_option_id: "option_pickup" }] }] })
+    .mockResolvedValueOnce({ data: [{ id: "option_pickup", type: { code: "pickup" } }] })
+    .mockResolvedValueOnce({ data: [{ id: "order_cargus", email: "fixture@example.test",
+      shipping_methods: [{ shipping_option_id: "option_cargus" }] }] })
+    .mockResolvedValueOnce({ data: [{ id: "option_cargus", type: { code: "cargus" } }] })
+  const container = {
+    resolve: (key: string) => key === "logger" ? logger : key === "query" ? { graph } : { createNotifications },
+  }
+  expect(await send(container, "order_pickup", TEMPLATES.ORDER_SHIPPED)).toBe(true)
+  expect(await send(container, "order_pickup", TEMPLATES.ORDER_DELIVERED)).toBe(true)
+  expect(createNotifications).not.toHaveBeenCalled()
+  expect(await send(container, "order_cargus", TEMPLATES.ORDER_SHIPPED)).toBe(true)
+  expect(createNotifications).toHaveBeenCalledWith(expect.objectContaining({ template: TEMPLATES.ORDER_SHIPPED }))
 })

@@ -8,6 +8,7 @@ import {
   ProviderSendNotificationResultsDTO,
 } from "@medusajs/framework/types"
 import { Resend } from "resend"
+import { brandAttachments } from "./emails/brand-images"
 import { renderEmail } from "./emails/templates"
 import { sendErrorCode } from "./emails/send-errors"
 
@@ -104,6 +105,7 @@ class ResendNotificationProviderService extends AbstractNotificationProviderServ
         ...(replyTo ? { replyTo } : {}),
         subject,
         html,
+        attachments: brandAttachments,
       }, typeof deliveryKey === "string" ? { idempotencyKey: deliveryKey } : undefined)
 
       if (error) {

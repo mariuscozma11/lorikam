@@ -1,6 +1,8 @@
 
 "use server"
 
+import { CHECKOUT_PHONE_ERRORS } from "@lib/util/checkout-phone"
+
 import { sdk } from "@lib/config"
 import { websiteOrderAccess } from "@lib/util/lrk-website"
 import { getAuthHeaders, getCartId } from "./cookies"
@@ -13,7 +15,6 @@ export type WebsiteProgress = {
 }
 
 export async function verifyWebsiteCart() {
-  if (process.env.LRK_WEBSITE_CHECKOUT_ENABLED !== "true") return "Verificarea comenzii nu este disponibilă."
   const cartId = await getCartId()
   if (!cartId) return "Coșul nu mai este disponibil."
   try {
@@ -21,7 +22,9 @@ export async function verifyWebsiteCart() {
       method: "POST", cache: "no-store", headers: await getAuthHeaders(),
     })
   } catch (error) {
-    const status = (error as { status?: number }).status
+    const { status, message } = error as { status?: number; message?: string }
+    const phoneError = message && Object.values(CHECKOUT_PHONE_ERRORS).find(text => message.includes(text))
+    if (phoneError) return phoneError
     return status === 400
       ? "Verifică produsele, variantele și personalizarea din coș înainte de a continua."
       : "Verificarea comenzii este momentan indisponibilă. Încearcă din nou."

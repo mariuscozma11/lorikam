@@ -5,6 +5,8 @@ import { readLineOrigin, type CheckoutLine, type Personalization } from "./cart"
 
 export class OrderInvariantError extends Error {}
 
+import { resolveShippingHandoff } from "./handoff"
+
 type Address = {
   first_name?: string | null; last_name?: string | null; address_1?: string | null
   address_2?: string | null; city?: string | null; province?: string | null
@@ -16,7 +18,7 @@ type OrderRow = {
     is_company?: boolean; company_name?: string; company_cui?: string; company_reg_com?: string } | null
   customer?: { has_account?: boolean } | null
   shipping_address?: Address | null; billing_address?: Address | null
-  shipping_methods?: Array<{ name: string; shipping_option_id: string }>
+  shipping_methods?: Array<{ name: string; shipping_option_id: string; data?: Record<string, unknown> | null }>
   items: Array<CheckoutLine & { total: unknown }>
 }
 type PricedOrderLine = Omit<CheckoutLine, "quantity"> & Pick<Parameters<typeof getLineItemTotals>[0],
@@ -85,7 +87,7 @@ export function orderEnvelope(order: OrderRow, totals: Totals, reference: string
   return {
     externalId: order.id,
     orderNumber: String(order.display_id),
-    buyer: { name: deliveryAddress?.name || billingAddress.name, email: order.email!, phone: deliveryAddress?.phone || billingAddress.phone },
+    buyer: { name: deliveryAddress?.name || billingAddress.name, email: order.email!, phone: tidy(order.shipping_address?.phone) || billingAddress.phone },
     billingAddress,
     billing: {
       kind,
@@ -139,12 +141,9 @@ export async function orderFromCart(container: MedusaContainer, cartId: string, 
   const payment = payments.data[0]?.payment_collections?.flatMap((collection: any) => collection.payments ?? [])
     .find((candidate: any) => candidate.data?.id === reference)
   if (!order || !payment) return
-  const shippingOptionId = order.shipping_methods?.[0]?.shipping_option_id
-  if (!shippingOptionId || order.shipping_methods?.length !== 1) invalid("missing_shipping_option")
-  const { data: [option] } = await query.graph({
-    entity: "shipping_option", fields: ["id", "service_zone.fulfillment_set.type"], filters: { id: shippingOptionId },
-  })
-  if (!option?.service_zone?.fulfillment_set?.type) invalid("missing_fulfillment_type")
+  if (order.shipping_methods?.length !== 1) return invalid("missing_shipping_option")
+  const handoff = await resolveShippingHandoff(query, order.shipping_methods[0], cartId)
+  if (!handoff) invalid("missing_fulfillment_type")
   // The graph returns the inputs of line totals, and order totals are resolved on the order itself.
   const items = order.items.map(({ detail, ...item }) => {
     const savedQuantity = detail?.quantity ?? item.quantity
@@ -155,7 +154,7 @@ export async function orderFromCart(container: MedusaContainer, cartId: string, 
     return { ...item, quantity: quantity.numeric, total }
   })
   return {
-    payload: orderEnvelope({ ...order, items }, amounts.data[0] as Totals, reference, option.service_zone.fulfillment_set.type === "pickup"),
+    payload: orderEnvelope({ ...order, items }, amounts.data[0] as Totals, reference, handoff === "pickup"),
     paymentId: payment.id as string,
     hasAccount: !!order.customer?.has_account,
     country: order.shipping_address?.country_code ?? order.billing_address?.country_code ?? "ro",

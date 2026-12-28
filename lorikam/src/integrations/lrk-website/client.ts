@@ -83,6 +83,9 @@ export function lrkClient(config = readSourceConfig(), fetcher = fetch) {
     async refund(externalId: string, body: unknown) {
       await request("refunds", { externalId, body })
     },
+    async stageEvents(after: number) {
+      return (await request("stage-events", { query: { after: String(after), limit: "50" } })).json() as Promise<unknown>
+    },
     async progress(externalId: string) {
       return progress.parse(await (await request("progress", { externalId })).json())
     },

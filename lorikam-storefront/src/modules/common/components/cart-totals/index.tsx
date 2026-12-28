@@ -10,6 +10,7 @@ type CartItem = {
 }
 
 type CartTotalsProps = {
+  pickup?: boolean
   totals: {
     total?: number | null
     subtotal?: number | null
@@ -91,7 +92,7 @@ const calculateOriginalSubtotal = (items?: CartItem[] | null): number => {
   }, 0)
 }
 
-const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
+const CartTotals: React.FC<CartTotalsProps> = ({ totals, pickup = false }) => {
   const {
     currency_code,
     total,
@@ -155,7 +156,7 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
         })}
 
         <div className="flex items-center justify-between">
-          <span>Livrare</span>
+          <span>{pickup ? "Ridicare" : "Livrare"}</span>
           <span
             data-testid="cart-shipping"
             data-value={shipping_subtotal || 0}

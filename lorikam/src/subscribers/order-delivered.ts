@@ -1,3 +1,4 @@
+import { usesLrkStageEmail } from "../integrations/lrk-website/stage-worker"
 import { SubscriberArgs, type SubscriberConfig } from "@medusajs/framework"
 import { TEMPLATES } from "../modules/resend-notification/emails/templates"
 import {
@@ -19,6 +20,7 @@ export default async function deliveryCreatedHandler({
       return
     }
 
+    if (await usesLrkStageEmail(container, orderId)) return
     await sendOrderEmail(container, orderId, TEMPLATES.ORDER_DELIVERED)
   } catch (e: any) {
     logger.error(`delivery.created: failed — ${e?.message ?? e}`)

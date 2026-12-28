@@ -1,3 +1,4 @@
+import { isPickupMethod } from "@lib/util/checkout-handoff"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
 
@@ -39,7 +40,7 @@ const OrderSummary = ({ order }: OrderSummaryProps) => {
             </div>
           )}
           <div className="flex items-center justify-between">
-            <span>Transport</span>
+            <span>{isPickupMethod(order.shipping_methods?.[0]) ? "Ridicare" : "Transport"}</span>
             <span>{getAmount(order.shipping_total)}</span>
           </div>
           <div className="flex items-center justify-between">

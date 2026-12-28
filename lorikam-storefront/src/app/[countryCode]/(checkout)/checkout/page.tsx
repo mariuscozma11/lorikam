@@ -1,3 +1,4 @@
+import { checkoutPhoneError } from "@lib/util/checkout-phone"
 import { retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
 import PaymentWrapper from "@modules/checkout/components/payment-wrapper"
@@ -34,6 +35,11 @@ export default async function Checkout({
 
   if (!cart) {
     return notFound()
+  }
+
+  if (step !== "address" && checkoutPhoneError(cart.shipping_address?.phone)) {
+    const { countryCode } = await params
+    redirect(`/${countryCode}/checkout?step=address`)
   }
 
   const customer = await retrieveCustomer()

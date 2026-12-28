@@ -1,3 +1,4 @@
+import { orderShippingHandoff } from "../integrations/lrk-website/handoff"
 import { SubscriberArgs, type SubscriberConfig } from "@medusajs/framework"
 import { Modules } from "@medusajs/framework/utils"
 import {
@@ -62,6 +63,8 @@ export default async function orderPlacedMerchantHandler({
       // Which courier/option the customer chose — needed before the parcel can
       // be prepared.
       "shipping_methods.name",
+      "shipping_methods.shipping_option_id",
+      "shipping_methods.data",
       "shipping_methods.amount",
       "shipping_address.*",
     ],
@@ -99,7 +102,7 @@ export default async function orderPlacedMerchantHandler({
       to,
       channel: "email",
       template: TEMPLATES.ORDER_PLACED_MERCHANT,
-      data: { order, overrides },
+      data: { order: { ...order, isPickup: await orderShippingHandoff(query, data.id, order.shipping_methods?.[0] ?? undefined) === "pickup" }, overrides },
     })
 
     logger.info(

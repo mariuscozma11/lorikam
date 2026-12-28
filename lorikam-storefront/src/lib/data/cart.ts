@@ -1,5 +1,7 @@
 "use server"
 
+import { checkoutPhoneError } from "@lib/util/checkout-phone"
+
 import { sdk } from "@lib/config"
 import compareAddresses from "@lib/util/compare-addresses"
 import translateCheckoutError from "@lib/util/checkout-error"
@@ -26,7 +28,7 @@ import { getLocale } from "@lib/data/locale-actions"
 export async function retrieveCart(cartId?: string, fields?: string) {
   const id = cartId || (await getCartId())
   fields ??=
-    "*items, *region, *items.product, *items.variant, *items.variant.images, *items.thumbnail, *items.metadata, +items.total, +items.original_total, *promotions, *promotions.application_method, +shipping_methods.name, +original_item_subtotal, +original_shipping_subtotal, +item_subtotal, +subtotal"
+    "*items, *region, *items.product, *items.variant, *items.variant.images, *items.thumbnail, *items.metadata, +items.total, +items.original_total, *promotions, *promotions.application_method, +shipping_methods.name,+shipping_methods.data, +original_item_subtotal, +original_shipping_subtotal, +item_subtotal, +subtotal"
 
   if (!id) {
     return null
@@ -358,6 +360,10 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
       throw new Error("No existing cart found when setting addresses")
     }
 
+    const phone = String(formData.get("shipping_address.phone") ?? "").trim()
+    const phoneError = checkoutPhoneError(phone)
+    if (phoneError) return phoneError
+
     const data = {
       shipping_address: {
         first_name: formData.get("shipping_address.first_name"),
@@ -369,7 +375,7 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
         city: formData.get("shipping_address.city"),
         country_code: formData.get("shipping_address.country_code"),
         province: formData.get("shipping_address.province"),
-        phone: formData.get("shipping_address.phone"),
+        phone,
       },
       email: formData.get("email"),
     } as any
@@ -436,7 +442,7 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
           city: formData.get("shipping_address.city") as string,
           country_code: formData.get("shipping_address.country_code") as string,
           province: (formData.get("shipping_address.province") as string) || "",
-          phone: (formData.get("shipping_address.phone") as string) || "",
+          phone,
           is_default_shipping: true,
         }
 

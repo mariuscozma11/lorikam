@@ -1,3 +1,4 @@
+import { isPickupMethod } from "@lib/util/checkout-handoff"
 import { HttpTypes } from "@medusajs/types"
 import { Text } from "@medusajs/ui"
 
@@ -18,6 +19,15 @@ const FULFILLMENT_STATUS: Record<string, string> = {
   partially_returned: "Parțial returnată",
   returned: "Returnată",
   canceled: "Anulată",
+}
+
+const PICKUP_STATUS = {
+  ...FULFILLMENT_STATUS,
+  fulfilled: "Preg\u0103tit\u0103 pentru ridicare",
+  partially_shipped: "Predat\u0103 par\u021bial",
+  shipped: "Predare \u00eenregistrat\u0103",
+  partially_delivered: "Ridicat\u0103 par\u021bial",
+  delivered: "Ridicat\u0103",
 }
 
 const PAYMENT_STATUS: Record<string, string> = {
@@ -76,7 +86,7 @@ const OrderDetails = ({ order, showStatus }: OrderDetailsProps) => {
             <Text>
               Stare comandă:{" "}
               <span className="text-ui-fg-subtle " data-testid="order-status">
-                {formatStatus(order.fulfillment_status, FULFILLMENT_STATUS)}
+                {formatStatus(order.fulfillment_status, isPickupMethod(order.shipping_methods?.[0]) ? PICKUP_STATUS : FULFILLMENT_STATUS)}
               </span>
             </Text>
             <Text>

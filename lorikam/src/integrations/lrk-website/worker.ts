@@ -19,7 +19,7 @@ function matchAmount(row: CheckoutRow, intent: StripeIntent) {
       intent.amount !== row.envelope?.amounts.totalCents) incident("stripe_intent_mismatch")
 }
 
-type Lrk = ReturnType<typeof lrkClient>
+type Lrk = Pick<ReturnType<typeof lrkClient>, "capabilities" | "importOrder" | "payment" | "refund">
 type Stripe = ReturnType<typeof stripeReader>
 
 export async function reconcileRefunds(row: CheckoutRow, refunds: StripeRefund[], lrk: Pick<Lrk, "payment" | "refund">) {
@@ -179,7 +179,9 @@ async function sendConfirmation(container: MedusaContainer, row: CheckoutRow): P
     const token = guestToken(row)
     if (processor.hasAccount === false && !token) return incident("missing_guest_signing_secret")
     const sent = await sendOrderEmail(container, row.order_id!, TEMPLATES.ORDER_PLACED, {
-      ...(token ? { progress_url: storefrontUrl(`/${processor.country ?? "ro"}/order-progress#${token}`) } : {}),
+      progress_url: token
+        ? storefrontUrl(`/${processor.country ?? "ro"}/order-progress#${token}`)
+        : storefrontUrl(`/${processor.country ?? "ro"}/account/orders/details/${encodeURIComponent(row.order_id!)}`),
     }, `lorikam:lrk:confirmation:${row.order_id}`)
     if (!sent) return incident("missing_confirmation_recipient")
     return { processor: { ...processor, confirmationSent: true }, incident: null }

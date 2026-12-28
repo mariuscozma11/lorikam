@@ -3,6 +3,7 @@
 import { isManual, isStripeLike } from "@lib/constants"
 import { placeOrder } from "@lib/data/cart"
 import { verifyWebsiteCart } from "@lib/data/lrk-orders"
+import { checkoutPhoneError } from "@lib/util/checkout-phone"
 import translateCheckoutError from "@lib/util/checkout-error"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@medusajs/ui"
@@ -62,7 +63,6 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
       return (
         <StripePaymentButton
           notReady={notReady}
-          lrkCheckout={lrkCheckout}
           cart={cart}
           data-testid={dataTestId}
         />
@@ -79,12 +79,10 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
 const StripePaymentButton = ({
   cart,
   notReady,
-  lrkCheckout,
   "data-testid": dataTestId,
 }: {
   cart: HttpTypes.StoreCart
   notReady: boolean
-  lrkCheckout: boolean
   "data-testid"?: string
 }) => {
   const [submitting, setSubmitting] = useState(false)
@@ -126,13 +124,12 @@ const StripePaymentButton = ({
       return
     }
 
-    if (lrkCheckout) {
-      const message = await verifyWebsiteCart().catch(() => "Verificarea comenzii este momentan indisponibilă.")
-      if (message) {
-        setErrorMessage(message)
-        setSubmitting(false)
-        return
-      }
+    const message = checkoutPhoneError(cart.shipping_address?.phone) ??
+      await verifyWebsiteCart().catch(() => "Verificarea comenzii este momentan indisponibil\u0103.")
+    if (message) {
+      setErrorMessage(message)
+      setSubmitting(false)
+      return
     }
 
     await stripe

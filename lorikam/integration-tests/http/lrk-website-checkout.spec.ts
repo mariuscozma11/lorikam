@@ -156,7 +156,7 @@ medusaIntegrationTestRunner({
         })
         expect(seeded.data.cart.items[0].metadata.lrk_website.listingId).toBe("synthetic_website")
         const { data: { cart } } = await post("/store/carts", {
-          region_id: region.id, email: "guest@example.test", billing_address: address, shipping_address: address,
+          region_id: region.id, email: "guest@example.test", billing_address: { ...address, phone: "" }, shipping_address: { ...address, phone: "" },
         })
         const itemResult = await post("/store/carts/" + cart.id + "/line-items", {
           variant_id: product.variants[0].id, quantity: 1,
@@ -165,12 +165,26 @@ medusaIntegrationTestRunner({
         expect(itemResult.data.cart.items[0].metadata.lrk_website).toMatchObject({
           listingId: "synthetic_website", contentVersion: version, personalization: { name: "QA" },
         })
+        const shippingType = await db("shipping_option_type").where({ code: "standard" }).first("id")
+        if (!shippingType) throw new Error("Missing seeded shipping type")
+        await db("shipping_option_type").where({ id: shippingType.id }).update({ code: "pickup" })
         const delivery = await get("/store/shipping-options?cart_id=" + cart.id)
         expect(delivery.data.shipping_options.length).toBeGreaterThan(0)
-        await post("/store/carts/" + cart.id + "/shipping-methods", { option_id: delivery.data.shipping_options[0].id })
+        const option = delivery.data.shipping_options[0]
+        expect(option.type.code).toBe("pickup")
+        expect(option.service_zone.fulfillment_set.type).toBe("shipping")
+        await post("/store/carts/" + cart.id + "/shipping-methods", { option_id: option.id, data: { lorikam_handoff: "delivery" } })
+        const selected = await db("cart_shipping_method").where({ cart_id: cart.id }).first("data")
+        expect(selected?.data?.lorikam_handoff).toBe("pickup")
         const collection = await post("/store/payment-collections", { cart_id: cart.id })
         const sessions = "/store/payment-collections/" + collection.data.payment_collection.id + "/payment-sessions"
         await expect(post(sessions, { provider_id: "pp_system_default" })).rejects.toMatchObject({ response: { status: 400 } })
+        await expect(post(sessions, { provider_id: "pp_stripe_stripe" })).rejects.toMatchObject({ response: { status: 400 } })
+        expect(mockIntents.size).toBe(0)
+        await post("/store/carts/" + cart.id, { shipping_address: { ...address, phone: "0712 abc 678" } })
+        await expect(post(sessions, { provider_id: "pp_stripe_stripe" })).rejects.toMatchObject({ response: { status: 400 } })
+        expect(mockIntents.size).toBe(0)
+        await post("/store/carts/" + cart.id, { shipping_address: { ...address, phone: "+40 712 345 678" } })
         await post(sessions, { provider_id: "pp_stripe_stripe" })
         expect((await post("/store/lrk-checkout/carts/" + cart.id + "/verify", {})).data.ready).toBe(true)
         const [intent] = [...mockIntents.values()]
@@ -196,10 +210,12 @@ medusaIntegrationTestRunner({
         expect(mockTrace).toEqual(["lrk-import", "stripe-capture", "lrk-paid"])
         expect(mockCaptures).toEqual([intent.id])
         expect(imports.get(id)).toMatchObject({
+          buyer: { phone: "+40 712 345 678" }, delivery: { method: "pickup" },
           billing: { kind: "person", legalName: "Client QA" }, amounts: { currency: "RON", totalCents: intent.amount,
             itemsCents: 9680, shippingCents: 2420, taxCents: 2100, discountCents: 0 },
           items: [{ quantity: 1, totalCents: 9680, personalization: { name: "QA" } }],
         })
+        expect(imports.get(id).delivery.address).toBeUndefined()
         const paid = await db<CheckoutRow>(table).where({ id: cart.id }).first()
         expect(paid).toMatchObject({ order_id: id, stage: "confirmation", processor: { imported: true, hasAccount: false } })
         expect(paid?.guest_nonce).toBeTruthy()

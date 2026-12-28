@@ -1,5 +1,7 @@
 "use client"
 
+import { isPickupOption, type pickupLocation } from "@lib/util/checkout-handoff"
+import PickupLocation from "@modules/order/components/pickup-location"
 import { Radio, RadioGroup } from "@headlessui/react"
 import { setShippingMethod } from "@lib/data/cart"
 import { calculatePriceForShippingOption } from "@lib/data/fulfillment"
@@ -39,37 +41,13 @@ type CartWithPromotions = HttpTypes.StoreCart & {
 type ShippingProps = {
   cart: CartWithPromotions
   availableShippingMethods: HttpTypes.StoreCartShippingOption[] | null
-}
-
-function formatAddress(address: HttpTypes.StoreCartAddress) {
-  if (!address) {
-    return ""
-  }
-
-  let ret = ""
-
-  if (address.address_1) {
-    ret += ` ${address.address_1}`
-  }
-
-  if (address.address_2) {
-    ret += `, ${address.address_2}`
-  }
-
-  if (address.postal_code) {
-    ret += `, ${address.postal_code} ${address.city}`
-  }
-
-  if (address.country_code) {
-    ret += `, ${address.country_code.toUpperCase()}`
-  }
-
-  return ret
+  location: ReturnType<typeof pickupLocation>
 }
 
 const Shipping: React.FC<ShippingProps> = ({
   cart,
   availableShippingMethods,
+  location,
 }) => {
   const [isLoading, setIsLoading] = useState(false)
   const [isLoadingPrices, setIsLoadingPrices] = useState(true)
@@ -96,11 +74,11 @@ const Shipping: React.FC<ShippingProps> = ({
   ) ?? false
 
   const _shippingMethods = availableShippingMethods?.filter(
-    (sm) => (sm as any).service_zone?.fulfillment_set?.type !== "pickup"
+    (sm) => !isPickupOption(sm)
   )
 
   const _pickupMethods = availableShippingMethods?.filter(
-    (sm) => (sm as any).service_zone?.fulfillment_set?.type === "pickup"
+    isPickupOption
   )
 
   const hasPickupOptions = !!_pickupMethods?.length
@@ -379,12 +357,7 @@ const Shipping: React.FC<ShippingProps> = ({
                               <span className="text-base-regular">
                                 {option.name}
                               </span>
-                              <span className="text-base-regular text-ui-fg-muted">
-                                {formatAddress(
-                                  (option as any).service_zone?.fulfillment_set
-                                    ?.location?.address
-                                )}
-                              </span>
+
                             </div>
                           </div>
                           <span className="justify-self-end text-ui-fg-base">
@@ -398,6 +371,7 @@ const Shipping: React.FC<ShippingProps> = ({
                       )
                     })}
                   </RadioGroup>
+                  <PickupLocation location={location} />
                 </div>
               </div>
             </div>
@@ -436,6 +410,7 @@ const Shipping: React.FC<ShippingProps> = ({
                     hasFreeShippingPromo
                   )}
                 </Text>
+                {_pickupMethods?.some(option => option.id === shippingMethodId) && <PickupLocation location={location} />}
               </div>
             )}
           </div>

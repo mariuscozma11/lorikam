@@ -1,3 +1,4 @@
+import { pickupLocation } from "@lib/util/checkout-handoff"
 import { retrieveOrder } from "@lib/data/orders"
 import { getWebsiteOrder } from "@lib/data/lrk-orders"
 import OrderProgress from "@modules/order/components/website-progress"
@@ -35,7 +36,7 @@ export default async function OrderDetailPage(props: Props) {
   return (
     <>
       <OrderDetailsTemplate order={order} />
-      {website?.progress && <OrderProgress progress={website.progress} />}
+      {website?.progress && <OrderProgress progress={website.progress} location={pickupLocation()} />}
       {website?.invoice && <a className="inline-block mt-4 underline" href={`/api/lrk-orders/${encodeURIComponent(order.id)}/invoice`}>
         Descarcă factura {website.invoice.series} {website.invoice.number}
       </a>}

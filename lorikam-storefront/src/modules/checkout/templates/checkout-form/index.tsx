@@ -1,3 +1,4 @@
+import { isPickupMethod, isPickupOption, pickupLocation } from "@lib/util/checkout-handoff"
 import { listCartShippingMethods } from "@lib/data/fulfillment"
 import { listCartPaymentMethods } from "@lib/data/payment"
 import { HttpTypes } from "@medusajs/types"
@@ -62,11 +63,15 @@ export default async function CheckoutForm({
     )
   }
 
+  const method = cart.shipping_methods?.at(-1)
+  const option = shippingMethods.find(option => option.id === method?.shipping_option_id)
+  const pickup = option ? isPickupOption(option) : isPickupMethod(method)
+
   return (
     <div className="w-full grid grid-cols-1 gap-y-8">
-      <Addresses cart={cart} customer={customer} />
+      <Addresses cart={cart} customer={customer} pickup={pickup} />
 
-      <Shipping cart={cart as any} availableShippingMethods={shippingMethods} />
+      <Shipping cart={cart as any} availableShippingMethods={shippingMethods} location={pickupLocation()} />
 
       {/* Only the payment providers failed to load: the address and delivery
           steps still work, so keep them and explain the missing part instead of

@@ -1,3 +1,5 @@
+import { brandImage } from "./brand-images"
+import { pickupLocation } from "../../../integrations/lrk-website/handoff"
 // Email templates rendered as plain HTML strings (no extra render deps).
 // Each template maps notification `template` id -> { subject, html }.
 
@@ -50,7 +52,7 @@ function formatPrice(amount: unknown, currency: string): string {
 // and inside attributes like href="mailto:…", so it has to be escaped before it
 // is interpolated. `&` is replaced first, otherwise the entities produced by the
 // later replacements would get double-escaped.
-function escapeHtml(value: unknown): string {
+export function escapeHtml(value: unknown): string {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -63,8 +65,16 @@ function escapeHtml(value: unknown): string {
 // email has to point people somewhere they'll actually be read.
 export const DEFAULT_CONTACT_EMAIL = "contact@lorikam.com"
 
-function layout(title: string, body: string, contactEmail?: string): string {
+export function layout(title: string, body: string, contactEmail?: string): string {
   const contact = contactEmail || DEFAULT_CONTACT_EMAIL
+  const contactLink = (icon: "phone_whatsapp_icon" | "mail_icon" | "website_icon", url: string, label: string) =>
+    `<span style="display:inline-block;margin:4px 12px 4px 0;max-width:100%;overflow-wrap:anywhere;">${brandImage(icon)}
+      <a href="${escapeHtml(url)}" style="color:#ffffff;">${escapeHtml(label)}</a></span>`
+  const socials = [
+    ["facebook_icon", "Facebook", "https://www.facebook.com/lorikam"],
+    ["instagram_icon", "Instagram", "https://www.instagram.com/lorikamsport"],
+    ["tikotok_icon", "TikTok", "https://www.tiktok.com/@lorikam"],
+  ] as const
   return `<!DOCTYPE html>
 <html lang="ro">
   <head>
@@ -72,28 +82,33 @@ function layout(title: string, body: string, contactEmail?: string): string {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${title}</title>
   </head>
-  <body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#18181b;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:24px 0;">
+  <body style="margin:0;padding:0;background:#ffffff;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#18181b;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;padding:20px 12px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden;max-width:600px;width:100%;">
+          <table role="presentation" width="760" cellpadding="0" cellspacing="0" style="background:#ffffff;border-collapse:separate;max-width:760px;width:100%;">
             <tr>
-              <td style="background:#18181b;padding:24px 32px;">
-                <span style="color:#ffffff;font-size:22px;font-weight:700;letter-spacing:0.5px;">${BRAND}</span>
+              <td style="background:#29282b;padding:16px 32px;border-radius:14px 14px 0 0;">
+                ${brandImage("logo", "Lorikam – Forge Your Legacy")}
               </td>
             </tr>
             <tr>
-              <td style="padding:32px;">
+              <td style="padding:24px 32px 26px;border-left:3px solid #e4e2e2;border-right:3px solid #e4e2e2;">
                 ${body}
               </td>
             </tr>
             <tr>
-              <td style="padding:24px 32px;background:#fafafa;border-top:1px solid #e4e4e7;color:#71717a;font-size:12px;">
-                Acesta este un email automat — te rugăm să nu răspunzi.
-                Pentru orice întrebare scrie-ne la
-                <a href="mailto:${contact}" style="color:#71717a;">${contact}</a>.
-                <br/><br/>
-                © ${new Date().getFullYear()} ${BRAND}. Toate drepturile rezervate.
+              <td style="padding:12px 32px;background:#29282b;border-top:3px solid #fcc900;border-radius:0 0 14px 14px;color:#ffffff;font-size:13px;">
+                <div>
+                  ${contactLink("phone_whatsapp_icon", "tel:+40728029477", "+40 728 029 477")}
+                  <a href="https://wa.me/40728029477" style="display:inline-block;margin:4px 12px 4px 0;color:#ffffff;">WhatsApp</a>
+                  ${contactLink("mail_icon", `mailto:${contact}`, contact)}
+                  ${contactLink("website_icon", "https://www.lorikam.com/", "www.lorikam.com")}
+                </div>
+                <div style="padding-top:6px;">
+                  ${socials.map(([icon, label, url]) =>
+                    `<a href="${url}" style="display:inline-block;margin-right:8px;text-decoration:none;">${brandImage(icon, label)}</a>`).join("")}
+                </div>
               </td>
             </tr>
           </table>
@@ -189,7 +204,7 @@ function applyVars(text: string, vars: Record<string, string | number>) {
 // Falls back to the built-in copy when the client hasn't overridden it. An
 // override saved as an empty string is treated as "use the default" for
 // subject/heading, but as a real empty for the optional outro block.
-function contactAddress(overrides: EmailOverrides | undefined) {
+export function contactAddress(overrides: EmailOverrides | undefined) {
   const configured = (overrides?.["company_email"] || "").trim()
   return configured || DEFAULT_CONTACT_EMAIL
 }
@@ -230,6 +245,12 @@ function copy(
   return applyVars(value ?? "", vars)
 }
 
+export function pickupBlock() {
+  const location = pickupLocation()
+  return `<p><strong>Ridicare personal\u0103</strong><br/>${escapeHtml(location.address)}<br/>${escapeHtml(location.hours)}
+    <br/><a href="${escapeHtml(location.waze)}">Waze</a> &nbsp; <a href="${escapeHtml(location.googleMaps)}">Google Maps</a></p>`
+}
+
 function orderPlaced(data: any): EmailContent {
   const order = data?.order ?? data ?? {}
   const items: any[] = Array.isArray(order.items) ? order.items : []
@@ -261,7 +282,7 @@ function orderPlaced(data: any): EmailContent {
     .join("")
 
   const addr = order.shipping_address
-  const addressBlock = addr
+  const addressBlock = order.isPickup ? pickupBlock() : addr
     ? `<p style="margin:0 0 4px;font-weight:600;">Adresă de livrare</p>
        <p style="margin:0;color:#52525b;font-size:14px;line-height:1.5;">
          ${[addr.first_name, addr.last_name].filter(Boolean).join(" ")}<br/>
@@ -298,7 +319,7 @@ function orderPlaced(data: any): EmailContent {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
       ${
         order.shipping_total != null
-          ? `<tr><td style="padding:2px 0;color:#52525b;">Livrare</td><td style="padding:2px 0;text-align:right;">${formatPrice(order.shipping_total, currency)}</td></tr>`
+          ? `<tr><td style="padding:2px 0;color:#52525b;">${order.isPickup ? "Ridicare personal\u0103" : "Livrare"}</td><td style="padding:2px 0;text-align:right;">${formatPrice(order.shipping_total, currency)}</td></tr>`
           : ""
       }
       ${
@@ -334,7 +355,7 @@ function genericFallback(data: any): EmailContent {
   const message = data?.message || "Ai o notificare nouă."
   return {
     subject: data?.subject || `Notificare ${BRAND}`,
-    html: layout("Notificare", `<p style="font-size:15px;color:#52525b;">${message}</p>`),
+    html: layout("Notificare", `<p style="font-size:15px;color:#52525b;">${message}</p>`, contactAddress(data?.overrides)),
   }
 }
 
@@ -354,7 +375,7 @@ function contactMessage(data: any): EmailContent {
   `
   return {
     subject: copy("contact-message", "subject", overrides, vars),
-    html: layout("Mesaj de contact", body),
+    html: layout("Mesaj de contact", body, contactAddress(overrides)),
   }
 }
 
@@ -592,6 +613,7 @@ function orderPlacedMerchant(data: any): EmailContent {
   const shippingMethods: any[] = Array.isArray(order.shipping_methods)
     ? order.shipping_methods
     : []
+  const pickup = order.isPickup === true
   const shippingLine =
     shippingMethods
       .map((m) =>
@@ -639,8 +661,8 @@ function orderPlacedMerchant(data: any): EmailContent {
           ? `<a href="tel:${escapeHtml(String(phone).replace(/[^\d+]/g, ""))}" style="color:#18181b;">${escapeHtml(phone)}</a>`
           : "—"
       )}
-      ${row("Livrare", shippingLine)}
-      ${row("Adresă", addressLines || "—")}
+      ${row(pickup ? "Ridicare" : "Livrare", shippingLine)}
+      ${pickup ? row("Sediu", pickupBlock()) : row("Adresa", addressLines || "-")}
     </table>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:16px;">
       <thead>
@@ -670,7 +692,7 @@ function orderPlacedMerchant(data: any): EmailContent {
     // No contact address passed, same as the contact-form email: this one is
     // already going to the shop's own inbox, so pointing it at that inbox in
     // the footer would be circular.
-    html: layout(`Comandă nouă #${displayId}`, body),
+    html: layout(`Comandă nouă #${displayId}`, body, contactAddress(overrides)),
   }
 }
 

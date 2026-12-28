@@ -1,6 +1,8 @@
 
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { MedusaError } from "@medusajs/framework/utils"
+import { shippingMethodData, shippingOption } from "./handoff"
+import { assertCheckoutPhone } from "./checkout-phone"
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { lineMetadata } from "./cart"
 import { LRK_STRIPE_PROVIDER, lrkCheckoutEnabled } from "./config"
 
@@ -49,4 +51,33 @@ export function allowOnlyStripe(req: MedusaRequest<{ provider_id?: string }>, _r
     return next(new MedusaError(MedusaError.Types.INVALID_DATA, "Plata este disponibilă doar cu cardul."))
   }
   next()
+}
+
+export async function requireCartPhoneForPayment(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
+  try {
+    const { data: [link] } = await req.scope.resolve(ContainerRegistrationKeys.QUERY).graph({
+      entity: "cart_payment_collection",
+      fields: ["cart.completed_at", "cart.shipping_address.phone"],
+      filters: { payment_collection_id: req.params.id },
+    })
+    if (link?.cart && !link.cart.completed_at) assertCheckoutPhone(link.cart)
+    next()
+  } catch (error) {
+    next(error)
+  }
+}
+
+type ShippingBody = { option_id?: string; data?: Record<string, unknown> }
+
+export async function stampHandoff(req: MedusaRequest<ShippingBody>, _res: MedusaResponse, next: MedusaNextFunction) {
+  const body = req.validatedBody ?? req.body as ShippingBody | undefined
+  if (typeof body?.option_id !== "string") return next()
+  try {
+    const option = await shippingOption(req.scope.resolve(ContainerRegistrationKeys.QUERY), body.option_id)
+    body.data = shippingMethodData(body.data, req.params.id, body.option_id, option)
+    if (req.body && typeof req.body === "object") (req.body as ShippingBody).data = body.data
+    next()
+  } catch (error) {
+    next(error)
+  }
 }

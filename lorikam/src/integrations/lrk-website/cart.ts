@@ -6,6 +6,7 @@ import { EXTERNAL_ID_PREFIX } from "../lrk-catalog/projection"
 import { LRK_STRIPE_PROVIDER } from "./config"
 import { lrkClient } from "./client"
 import { managedIntentKey } from "./stripe"
+import { assertCheckoutPhone } from "./checkout-phone"
 
 export const ORIGIN_KEY = "lrk_website"
 const VERSION = /^[a-f0-9]{64}$/
@@ -28,6 +29,7 @@ export type CheckoutLine = {
 }
 type CartAddress = {
   first_name?: string | null; last_name?: string | null; address_1?: string | null
+  phone?: string | null
   city?: string | null; country_code?: string | null; postal_code?: string | null
 }
 export type CheckoutCart = {
@@ -137,6 +139,7 @@ function validAddress(address?: CartAddress | null) {
 }
 
 export async function verifyCheckout(container: MedusaContainer, cart: CheckoutCart) {
+  assertCheckoutPhone(cart)
   const lines = cart.items ?? []
   if (cart.currency_code.toLowerCase() !== "ron" || !Number.isFinite(Number(cart.total)) || Number(cart.total) <= 0 ||
       !lines.length || lines.length > 100 || lines.some(line => !line.variant_id || !Number.isInteger(line.quantity) || line.quantity < 1) ||

@@ -1,3 +1,4 @@
+import { orderShippingHandoff } from "../../../integrations/lrk-website/handoff"
 import { Modules } from "@medusajs/framework/utils"
 import { loadEmailOverrides } from "./load-overrides"
 import { TEMPLATES } from "./templates"
@@ -18,6 +19,9 @@ const ORDER_FIELDS = [
   "items.variant_title",
   "items.quantity",
   "shipping_address.*",
+  "shipping_methods.shipping_option_id",
+  "shipping_methods.name",
+  "shipping_methods.data",
 ]
 
 export async function sendOrderEmail(
@@ -45,9 +49,13 @@ export async function sendOrderEmail(
     filters: { id: orderId },
   }) : { data: [] }
   const detail = orders?.[0]
+  const method = detail?.shipping_methods?.[0]
+  const isPickup = await orderShippingHandoff(query, orderId, method) === "pickup"
+  if (isPickup && (template === TEMPLATES.ORDER_SHIPPED || template === TEMPLATES.ORDER_DELIVERED)) return true
   const order = detail && {
     ...detail,
     ...totals?.[0],
+    isPickup,
     ...(placed ? { items: detail.items?.map((item: any) => ({ ...item, quantity: item.detail?.quantity ?? item.quantity })) } : {}),
   }
   if (!order) {
@@ -67,7 +75,7 @@ export async function sendOrderEmail(
     data: { order, ...extra, ...(deliveryKey ? { delivery_key: deliveryKey } : {}), overrides: await loadEmailOverrides(container) },
   })
 
-  logger.info(`${template}: email queued for ${order.email}`)
+  logger.info(`${template}: email queued for order ${orderId}`)
   return true
 }
 

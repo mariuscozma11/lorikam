@@ -1,3 +1,4 @@
+import { isPickupMethod } from "@lib/util/checkout-handoff"
 import { Heading } from "@medusajs/ui"
 
 import CartTotals from "@modules/common/components/cart-totals"
@@ -37,7 +38,7 @@ export default async function OrderCompletedTemplate({
             Sumar
           </Heading>
           <Items order={order} />
-          <CartTotals totals={order} />
+          <CartTotals totals={order} pickup={isPickupMethod(order.shipping_methods?.[0])} />
           <ShippingDetails order={order} />
           <PaymentDetails order={order} />
           <Help />
