@@ -7,12 +7,50 @@ jest.setTimeout(180_000)
 medusaIntegrationTestRunner({
   inApp: true,
   testSuite: ({ getContainer }) => {
+    it.each([
+      {
+        direction: "same cart with different references",
+        entries: [{ id: "cart_same", payment_reference: "pi_left" }, { id: "cart_same", payment_reference: "pi_right" }],
+        message: "Coșul este deja asociat",
+      },
+      {
+        direction: "same reference with different carts",
+        entries: [{ id: "cart_left", payment_reference: "pi_same" }, { id: "cart_right", payment_reference: "pi_same" }],
+        message: "Autorizarea este deja asociată",
+      },
+    ])("preserves one association for concurrent registrations with $direction", async ({ entries, message }) => {
+      const container = getContainer()
+      const db = pg(container)
+      const register = ({ id, payment_reference }: typeof entries[number]) => registerCheckout(container, id, payment_reference)
+      const results = await Promise.allSettled(entries.map(register))
+      expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1)
+      const winnerIndex = results.findIndex(result => result.status === "fulfilled")
+      const winner = entries[winnerIndex]
+      const loserIndex = 1 - winnerIndex
+      expect(results[loserIndex]).toMatchObject({
+        status: "rejected",
+        reason: { type: "invalid_data", message: expect.stringContaining(message) },
+      })
+      const associations = () => db(table).whereIn("id", entries.map(entry => entry.id))
+        .orWhereIn("payment_reference", entries.map(entry => entry.payment_reference))
+        .select("id", "payment_reference", "stage")
+      expect(await associations()).toEqual([{ ...winner, stage: "waiting_order" }])
+      await db(table).where(winner).update({ stage: "monitor" })
+      await Promise.all([register(winner), register(winner)])
+      await expect(register(entries[loserIndex])).rejects.toThrow(message)
+      expect(await associations()).toEqual([{ ...winner, stage: "monitor" }])
+    })
+
     it("leases each row once, prioritizes new work and recovers after a worker stops", async () => {
       const container = getContainer()
       const db = pg(container)
       await Promise.all([
         registerCheckout(container, "cart_active", "pi_active"),
         registerCheckout(container, "cart_active", "pi_active"),
+      ])
+      expect(await db(table).where({ id: "cart_active" }).orWhere({ payment_reference: "pi_active" })
+        .select("id", "payment_reference", "stage")).toEqual([
+        { id: "cart_active", payment_reference: "pi_active", stage: "waiting_order" },
       ])
       await expect(registerCheckout(container, "cart_active", "pi_other")).rejects.toThrow("deja asociat")
       await expect(registerCheckout(container, "cart_other", "pi_active")).rejects.toThrow()

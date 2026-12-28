@@ -46,11 +46,13 @@ export async function registerCheckout(container: MedusaContainer, cartId: strin
   const db = pg(container)
   await db<CheckoutRow>(table).insert({
     id: cartId, payment_reference: reference, stage: "waiting_order",
-  }).onConflict("id").ignore()
-  const row = await db<CheckoutRow>(table).where({ id: cartId }).first()
-  if (row?.payment_reference !== reference) {
-    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Coșul este deja asociat unei autorizări. Folosește un coș nou.")
-  }
+  }).onConflict().ignore()
+  const pair = await db<CheckoutRow>(table).where({ id: cartId, payment_reference: reference }).first("id")
+  if (pair) return
+  const cart = await db<CheckoutRow>(table).where({ id: cartId }).first("id")
+  throw new MedusaError(MedusaError.Types.INVALID_DATA, cart
+    ? "Coșul este deja asociat unei autorizări. Folosește un coș nou."
+    : "Autorizarea este deja asociată unui alt coș.")
 }
 
 export function checkoutByOrder(container: MedusaContainer, orderId: string) {
