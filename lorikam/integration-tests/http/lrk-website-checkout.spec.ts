@@ -15,6 +15,7 @@ import type { StripeIntent } from "../../src/integrations/lrk-website/stripe"
 const mockIntents = new Map<string, StripeIntent & { client_secret: string }>()
 const mockCaptures: string[] = []
 const mockTrace: string[] = []
+const mockStripeCustomers: string[] = []
 
 jest.mock("@medusajs/payment-stripe/dist/services/stripe-provider", () => {
   const actual = jest.requireActual("@medusajs/payment-stripe/dist/services/stripe-provider")
@@ -23,6 +24,12 @@ jest.mock("@medusajs/payment-stripe/dist/services/stripe-provider", () => {
     constructor(...args: unknown[]) {
       super(...args)
       this.stripe_ = {
+        customers: {
+          create: async (customer: { email: string }) => {
+            mockStripeCustomers.push(customer.email)
+            return { ...customer, id: "cus_stripe_synthetic_" + mockStripeCustomers.length }
+          },
+        },
         paymentIntents: {
           create: async (input: StripeIntent) => {
             const id = "pi_roadmap_" + (mockIntents.size + 1)
@@ -75,8 +82,16 @@ process.env.JWT_SECRET = "synthetic-jwt-key-for-medusa-website-http-test"
 medusaIntegrationTestRunner({
   inApp: true,
   testSuite: ({ api, getContainer }) => {
-    it("places a guest order through the Store API and captures only after simulated LRK acceptance", async () => {
+    it.each([
+      { account: false, label: "places a guest order through the Store API and captures only after simulated LRK acceptance" },
+      { account: true, label: "checks out as an authenticated customer and limits progress to the order owner" },
+    ])("$label", async ({ account }) => {
+      mockIntents.clear()
+      mockCaptures.length = 0
+      mockTrace.length = 0
+      mockStripeCustomers.length = 0
       const imports = new Map<string, any>()
+      const progressReads: string[] = []
       const remote = createServer(async (req, res) => {
         if (req.headers.authorization !== "Bearer " + fakeToken) { res.writeHead(401).end(); return }
         const requestUrl = new URL(req.url!, "http://127.0.0.1")
@@ -84,7 +99,11 @@ medusaIntegrationTestRunner({
         res.setHeader("Content-Type", "application/json")
         if (path === "catalog") { res.end(JSON.stringify(catalog)); return }
         if (path === "capabilities") { res.end(JSON.stringify({ version: 2, features: ["billing", "invoice", "refunds"] })); return }
-        if (path === "progress") { res.end(JSON.stringify({ status: "Plasată", stages: [{ label: "Plasată", state: "current" }] })); return }
+        if (path === "progress") {
+          progressReads.push(requestUrl.searchParams.get("externalId") ?? "")
+          res.end(JSON.stringify({ status: "Plasată", stages: [{ label: "Plasată", state: "current" }] }))
+          return
+        }
         if (path === "invoice" && imports.has(requestUrl.searchParams.get("externalId") ?? "")) {
           res.end(JSON.stringify({ invoice: { id: "inv_synthetic", series: "LRK", number: 42, revision: 1 } }))
           return
@@ -136,7 +155,18 @@ medusaIntegrationTestRunner({
         await container.resolve(ContainerRegistrationKeys.LINK).create({
           [Modules.REGION]: { region_id: region.id }, [Modules.PAYMENT]: { payment_provider_id: "pp_stripe_stripe" },
         })
-        const headers = { "x-publishable-api-key": key.token }
+        const publicHeaders = { "x-publishable-api-key": key.token }
+        const createAccount = async (email: string) => {
+          const credentials = { email, password: "synthetic-website-account" }
+          const registration = await api.post("/auth/customer/emailpass/register", credentials)
+          const { data: { customer } } = await api.post("/store/customers", {
+            email, first_name: address.first_name, last_name: address.last_name,
+          }, { headers: { ...publicHeaders, Authorization: "Bearer " + registration.data.token } })
+          const login = await api.post("/auth/customer/emailpass", credentials)
+          return { customer, headers: { ...publicHeaders, Authorization: "Bearer " + login.data.token } }
+        }
+        const signedIn = account ? await createAccount("checkout-owner@example.test") : undefined
+        const headers = signedIn?.headers ?? publicHeaders
         const post = async (url: string, body: unknown) => {
           try { return await api.post(url, body, { headers }) }
           catch (error: any) {
@@ -156,8 +186,13 @@ medusaIntegrationTestRunner({
         })
         expect(seeded.data.cart.items[0].metadata.lrk_website.listingId).toBe("synthetic_website")
         const { data: { cart } } = await post("/store/carts", {
-          region_id: region.id, email: "guest@example.test", billing_address: { ...address, phone: "" }, shipping_address: { ...address, phone: "" },
+          region_id: region.id, ...(signedIn ? {} : { email: "guest@example.test" }),
+          billing_address: { ...address, phone: "" }, shipping_address: { ...address, phone: "" },
         })
+        if (signedIn) {
+          expect(cart.customer.id).toBe(signedIn.customer.id)
+          expect(cart.email).toBe(signedIn.customer.email)
+        }
         const itemResult = await post("/store/carts/" + cart.id + "/line-items", {
           variant_id: product.variants[0].id, quantity: 1,
           metadata: { lrk_website: { listingId: "forged" }, customizations: { name: "QA" } },
@@ -187,6 +222,7 @@ medusaIntegrationTestRunner({
         await post("/store/carts/" + cart.id, { shipping_address: { ...address, phone: "+40 712 345 678" } })
         await post(sessions, { provider_id: "pp_stripe_stripe" })
         expect((await post("/store/lrk-checkout/carts/" + cart.id + "/verify", {})).data.ready).toBe(true)
+        if (signedIn) expect(mockStripeCustomers).toEqual([signedIn.customer.email])
         const [intent] = [...mockIntents.values()]
         expect(intent).toMatchObject({ currency: "ron", capture_method: "manual", payment_method_types: ["card"] })
         intent.status = "requires_capture"
@@ -194,11 +230,15 @@ medusaIntegrationTestRunner({
         const completion = await post("/store/carts/" + cart.id + "/complete", {})
         expect(completion.data.type).toBe("order")
         const id = completion.data.order.id
+        if (signedIn) {
+          expect((await db("order").where({ id }).first("customer_id"))?.customer_id).toBe(signedIn.customer.id)
+        }
         expect(mockCaptures).toHaveLength(0)
         const stored = await db<CheckoutRow>(table).where({ id: cart.id }).first()
         if (!stored) throw new Error("No checkout snapshot")
         const linked = await orderFromCart(container, cart.id, intent.id)
         expect(linked?.payload).toMatchObject({ externalId: id, payment: { status: "authorized", reference: intent.id } })
+        if (signedIn) expect(linked?.hasAccount).toBe(true)
         const fakeStripe = { intent: async (ref: string) => structuredClone(mockIntents.get(ref)!), refunds: async () => [] }
         const management = lrkClient({ origin, token: fakeToken })
         // Re-read the same checkout document between steps, as the worker does after a restart.
@@ -217,6 +257,54 @@ medusaIntegrationTestRunner({
         })
         expect(imports.get(id).delivery.address).toBeUndefined()
         const paid = await db<CheckoutRow>(table).where({ id: cart.id }).first()
+        if (signedIn) {
+          expect(imports.get(id).buyer.email).toBe(signedIn.customer.email)
+          expect(paid).toMatchObject({
+            order_id: id, stage: "confirmation", processor: { imported: true, hasAccount: true },
+            guest_nonce: null, guest_expires_at: null,
+          })
+          expect(guestToken(paid!)).toBeUndefined()
+          const notifications = jest.spyOn(container.resolve(Modules.NOTIFICATION), "createNotifications")
+          const storefront = process.env.STOREFRONT_URL
+          process.env.STOREFRONT_URL = "https://shop.example.test"
+          try {
+            for (let confirmation = 0; confirmation < 2; confirmation++) {
+              const pending = await db<CheckoutRow>(table).where({ id: cart.id }).first()
+              expect(pending?.stage).toBe("confirmation")
+              await settleCheckout(db, pending!, await runStage(container, pending!, management, fakeStripe))
+            }
+            const sent = notifications.mock.calls
+              .flatMap(([value]) => Array.isArray(value) ? value : [value])
+              .filter(notification => notification.template === "order-placed")
+            expect(sent).toHaveLength(1)
+            expect(sent[0]).toMatchObject({
+              to: signedIn.customer.email,
+              channel: "email",
+              data: { progress_url: "https://shop.example.test/ro/account/orders/details/" + id },
+            })
+            expect(await db<CheckoutRow>(table).where({ id: cart.id }).first()).toMatchObject({
+              stage: "monitor", processor: { hasAccount: true, confirmationSent: true },
+              guest_nonce: null, guest_expires_at: null,
+            })
+          } finally {
+            notifications.mockRestore()
+            if (storefront === undefined) delete process.env.STOREFRONT_URL
+            else process.env.STOREFRONT_URL = storefront
+          }
+          const other = await createAccount("checkout-other@example.test")
+          const progressPath = "/store/lrk-orders/" + id
+          await expect(api.get(progressPath, { headers: publicHeaders })).rejects.toMatchObject({ response: { status: 401 } })
+          await expect(api.get(progressPath, { headers: other.headers })).rejects.toMatchObject({ response: { status: 404 } })
+          await expect(api.post("/store/lrk-orders/guest-progress", { token: id + "." + "a".repeat(43) }, {
+            headers: publicHeaders,
+          })).rejects.toMatchObject({ response: { status: 404 } })
+          expect(progressReads).toEqual([])
+          const ownerProgress = await get(progressPath)
+          expect(ownerProgress.headers["cache-control"]).toBe("private, no-store")
+          expect(ownerProgress.data.progress).toMatchObject({ status: "Plasată", stages: [{ label: "Plasată", state: "current" }] })
+          expect(progressReads).toEqual([id])
+          return
+        }
         expect(paid).toMatchObject({ order_id: id, stage: "confirmation", processor: { imported: true, hasAccount: false } })
         expect(paid?.guest_nonce).toBeTruthy()
         await expect(get("/store/lrk-orders/" + id + "/invoice")).rejects.toMatchObject({ response: { status: 401 } })
