@@ -32,7 +32,10 @@ export const GET = async (
     }
   }
 
-  const { subject, html } = renderEmail(template, { ...sample, overrides })
+  const data = template === "order-placed" && req.query.handoff === "pickup"
+    ? { ...sample, order: { ...sample.order, isPickup: true, shipping_total: 0, total: 240, tax_total: 41.65 } }
+    : sample
+  const { subject, html } = renderEmail(template, { ...data, overrides })
 
   res.json({ template, subject, html: previewBrandImages(html) })
 }

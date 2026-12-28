@@ -136,9 +136,10 @@ const EmailTemplatesPage = () => {
   })
 
   const previewMutation = useMutation({
-    mutationFn: async (templateId: string) => {
+    mutationFn: async ({ template, pickup }: { template: string; pickup?: boolean }) => {
       const params = new URLSearchParams({
-        template: templateId,
+        template,
+        ...(pickup ? { handoff: "pickup" } : {}),
         // Preview what's on screen, including unsaved edits.
         overrides: JSON.stringify(values),
       })
@@ -475,16 +476,26 @@ const EmailTemplatesPage = () => {
               )
             })}
 
-            <Button
-              variant="secondary"
-              size="small"
-              disabled={previewMutation.isPending}
-              onClick={() => previewMutation.mutate(active.id)}
-            >
-              {previewMutation.isPending
-                ? "Se genereaza..."
-                : "Previzualizeaza"}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                size="small"
+                disabled={previewMutation.isPending}
+                onClick={() => previewMutation.mutate({ template: active.id })}
+              >
+                {active.id === "order-placed" ? "Previzualizează livrarea" : "Previzualizează"}
+              </Button>
+              {active.id === "order-placed" && (
+                <Button
+                  variant="secondary"
+                  size="small"
+                  disabled={previewMutation.isPending}
+                  onClick={() => previewMutation.mutate({ template: active.id, pickup: true })}
+                >
+                  Previzualizează ridicarea
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </Container>

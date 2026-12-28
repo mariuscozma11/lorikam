@@ -24,7 +24,7 @@ const TEMPLATE_META = [
     name: "Confirmare comandă",
     description:
       "Către client, imediat după plasarea comenzii (eveniment order.placed).",
-    variables: ["display_id", "customer_name", "contact_email"],
+    variables: ["display_id", "customer_name", "contact_email", "handoff_method"],
   },
   {
     id: "order-shipped",

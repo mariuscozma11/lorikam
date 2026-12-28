@@ -129,7 +129,7 @@ export const EDITABLE_FIELDS = {
     subject: "Confirmare comandă #{{display_id}} — Lorikam",
     heading: "Mulțumim pentru comandă, {{customer_name}}!",
     intro:
-      "Am primit comanda ta <strong>#{{display_id}}</strong> și o pregătim. Îți trimitem un email când este expediată.",
+      "Am primit comanda ta <strong>#{{display_id}}</strong>. Acum verificăm detaliile. Îți dăm de veste pe email când validăm comanda și îți comunicăm atunci și termenul estimat de {{handoff_method}}.",
     outro: "",
   },
   "order-shipped": {
@@ -299,6 +299,7 @@ function orderPlaced(data: any): EmailContent {
     display_id: displayId,
     customer_name: customerName,
     contact_email: contactEmail,
+    handoff_method: order.isPickup === true ? "ridicare" : "livrare",
   }
 
   const body = `
