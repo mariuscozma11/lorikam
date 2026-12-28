@@ -45,12 +45,10 @@ const REPO = "mariuscozma11/lorikam";
 // storefront talks to the backend through it, and uploaded image URLs carry it.
 const BACKEND_URL = "https://backend-production-c8c0.up.railway.app";
 
-// Railway domain of the storefront, declared below with a fixed name instead
-// of a generated one, so that the URLs depending on it can be written down here
-// before the service exists. Until lorikam.com points at the storefront, this is
-// where the store is served.
+// Keep the fixed Railway hostname for service networking and cross-origin
+// requests from that hostname. Use the public domain for customer links.
 const STOREFRONT_RAILWAY_DOMAIN = "lorikam-storefront.up.railway.app";
-const STOREFRONT_URL = `https://${STOREFRONT_RAILWAY_DOMAIN}`;
+const STOREFRONT_URL = "https://lorikam.com";
 
 // A Railway-generated domain (backend-production-c8c0.up.railway.app) also
 // points at this service, for testing before api.lorikam.ro has DNS. It is not
@@ -157,16 +155,12 @@ export default defineRailway(() => {
       // environment where the checkout can actually be rehearsed useless. It
       // grants nothing to a third party - an attacker cannot make a visitor's
       // browser treat their machine as localhost:8000.
-      // The storefront's Railway domain is listed alongside the final domains
-      // because the store is served from it until lorikam.com points at the
-      // storefront service. Without it the browser blocks every client-side
-      // call from the deployed storefront, which looks like a broken store
-      // rather than a CORS problem. Railway keeps the domain alive after
-      // cutover, so it can stay.
+      // Keep the technical Railway origin allowed for requests from the
+      // storefront on that hostname alongside the public domains.
       STORE_CORS: [
         "https://lorikam.com",
         "https://www.lorikam.com",
-        STOREFRONT_URL,
+        `https://${STOREFRONT_RAILWAY_DOMAIN}`,
         "http://localhost:8000",
       ].join(","),
       ADMIN_CORS: "https://api.lorikam.com",
@@ -194,9 +188,8 @@ export default defineRailway(() => {
       // customer to a page that can actually take a new password -
       // BACKEND_PUBLIC_URL would drop them on a JSON 404.
       //
-      // The storefront's Railway domain for now; it becomes
-      // https://lorikam.com at cutover. Without this set, the reset link falls
-      // back to http://localhost:8000 and is useless.
+      // Use the public storefront origin for reset, confirmation and progress
+      // links. Without it, email links fall back to http://localhost:8000.
       STOREFRONT_URL,
 
       // Default sender. Can be overridden from the admin UI (Emailuri →
@@ -259,8 +252,7 @@ export default defineRailway(() => {
       // so it must stay the host that uploaded image URLs carry.
       MEDUSA_BACKEND_URL: BACKEND_URL,
 
-      // Canonicals, OG tags, metadataBase, sitemap. Becomes
-      // https://lorikam.com at cutover.
+      // Public storefront origin for canonicals, OG tags, metadataBase and sitemap.
       NEXT_PUBLIC_BASE_URL: STOREFRONT_URL,
       NEXT_PUBLIC_DEFAULT_REGION: "ro",
 
