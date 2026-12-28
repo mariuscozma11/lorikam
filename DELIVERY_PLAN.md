@@ -69,7 +69,7 @@ iar push-ul pe `main` declanșează rebuild automat. Pașii compleți: `DEPLOY.m
 ### Decis: totul pe Railway (contul clientului)
 | Componentă | Soluție | Cost/lună |
 |-----------|---------|-----------|
-| Backend Medusa | **Railway** (Docker, regiune `europe-west4`) | ~$5–15 după uz |
+| Backend Medusa | **Railway** (Docker, regiune `europe-west4-drams3a`) | ~$5–15 după uz |
 | Postgres | **Railway** (plugin, în același proiect) | incl. în uz |
 | Redis | **Railway** (plugin) | incl. în uz |
 | Storefront | **Railway** (Docker, același proiect și aceeași regiune) — mutat de pe Vercel în dec. 2026 | ~$5–10 după uz |

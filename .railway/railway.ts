@@ -31,17 +31,9 @@ import {
 // data in the EU. The volume must sit in the same region as the service that
 // mounts it.
 //
-// Two different spellings on purpose. A service's replica map accepts the
-// region name, but a volume stores the concrete zone Railway placed it in, and
-// reports drift against anything else:
-//
-//   ~ Update backend-static config.region ("europe-west4-drams3a" -> "europe-west4")
-//   ! 1 destructive change(s) will remove Railway resources or variables.
-//
-// Applying that recreates the volume and takes every uploaded image with it, so
-// VOLUME_ZONE must stay exactly as Railway reports it. Check with
-// `railway volume list` after any region change.
-const REGION = "europe-west4";
+// Keep the upload volume pinned independently. Changing its zone can
+// recreate backend-static and lose uploaded images.
+const REGION = "europe-west4-drams3a";
 const VOLUME_ZONE = "europe-west4-drams3a";
 
 // Both services build from this one repo. Change it here when the repo moves
@@ -96,7 +88,7 @@ export default defineRailway(() => {
   // --bucket Postgres-PITR --json`.
   //
   // NOTE: Railway placed this in "sjc" (San Jose, US), not in the EU, even
-  // though Postgres runs in europe-west4. These backups contain customer
+  // though Postgres runs in Amsterdam. These backups contain customer
   // personal data, so under GDPR this is a US transfer. Railway gives no way to
   // pick the bucket region when enabling PITR; moving it means disabling PITR,
   // creating an EU bucket and re-enabling. Flagged, not resolved.

@@ -3,7 +3,7 @@
 Totul rulează pe **Railway**, în contul clientului, descris ca
 infrastructure-as-code în [`.railway/railway.ts`](.railway/railway.ts): backend-ul
 Medusa (`lorikam/`) + Postgres + Redis și storefront-ul Next.js
-(`lorikam-storefront/`), ambele în `europe-west4` (Amsterdam). Storefront-ul a
+(`lorikam-storefront/`), ambele în `europe-west4-drams3a` (Amsterdam). Storefront-ul a
 stat pe Vercel până în decembrie 2026; a fost mutat ca să fie lângă backend
 (pe Vercel randarea rula în Washington) și ca proiectul să fie într-un singur cont.
 
@@ -149,7 +149,7 @@ Ce e declarat în `.railway/railway.ts`, dacă vrei să verifici înainte:
 |---|---|
 | `postgres` / `redis` | plugin-uri Railway; `DATABASE_URL` / `REDIS_URL` se injectează prin referință, nu copiate manual |
 | volum `backend-static` | montat la `/app/static` — imaginile de produs scrise de provider-ul `file-local` (vezi `medusa-config.ts`). Fără el se pierd la fiecare redeploy |
-| `backend` | build din `lorikam/Dockerfile`, healthcheck `/health`, regiune `europe-west4` (Amsterdam) |
+| `backend` | build din `lorikam/Dockerfile`, healthcheck `/health`, regiune `europe-west4-drams3a` (Amsterdam) |
 | migrații | `preDeploy: yarn medusa db:migrate` — o dată per deploy, nu per container |
 | domeniu | **nu** e în IaC — Railway refuză înregistrarea de domenii custom din `config apply` („Custom-domain registration is not supported by Railway configuration"), deși documentația arată o opțiune `domains`. Se adaugă din CLI, la pasul 4 |
 | `PORT=9000` | fixat ca să corespundă cu `EXPOSE 9000` și cu portul domeniului; un mismatch aici apare ca 502 din edge proxy, nu ca eroare de aplicație |
