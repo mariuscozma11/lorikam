@@ -8,7 +8,7 @@ type OrderDetailsProps = {
 }
 
 // Medusa reports these in English; the storefront is Romanian.
-const FULFILLMENT_STATUS: Record<string, string> = {
+export const FULFILLMENT_STATUS: Record<string, string> = {
   not_fulfilled: "În procesare",
   partially_fulfilled: "Parțial pregătită",
   fulfilled: "Pregătită de expediere",
@@ -21,7 +21,7 @@ const FULFILLMENT_STATUS: Record<string, string> = {
   canceled: "Anulată",
 }
 
-const PICKUP_STATUS = {
+export const PICKUP_STATUS: Record<string, string> = {
   ...FULFILLMENT_STATUS,
   fulfilled: "Preg\u0103tit\u0103 pentru ridicare",
   partially_shipped: "Predat\u0103 par\u021bial",
@@ -30,7 +30,7 @@ const PICKUP_STATUS = {
   delivered: "Ridicat\u0103",
 }
 
-const PAYMENT_STATUS: Record<string, string> = {
+export const PAYMENT_STATUS: Record<string, string> = {
   not_paid: "Neplătită",
   awaiting: "În așteptare",
   authorized: "Autorizată",

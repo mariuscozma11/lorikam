@@ -1,10 +1,8 @@
-import { pickupLocation } from "@lib/util/checkout-handoff"
 import { retrieveCustomer } from "@lib/data/customer"
 import { customerOwnsOrder, retrieveOrder } from "@lib/data/orders"
 import { accountOrderPathFor } from "@lib/util/account-order-path"
 import LoginTemplate from "@modules/account/templates/login-template"
 import { getWebsiteOrder } from "@lib/data/lrk-orders"
-import OrderProgress from "@modules/order/components/website-progress"
 import OrderDetailsTemplate from "@modules/order/templates/order-details-template"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
@@ -33,13 +31,5 @@ export default async function OrderDetailPage(props: Props) {
   if (!order || order.customer_id !== customer.id) notFound()
 
   const website = await getWebsiteOrder(order.id)
-  return (
-    <>
-      <OrderDetailsTemplate order={order} />
-      {website?.progress && <OrderProgress progress={website.progress} location={pickupLocation()} />}
-      {website?.invoice && <a className="inline-block mt-4 underline" href={`/api/lrk-orders/${encodeURIComponent(order.id)}/invoice`}>
-        Descarcă factura {website.invoice.series} {website.invoice.number}
-      </a>}
-    </>
-  )
+  return <OrderDetailsTemplate order={order} progress={website?.progress} invoice={website?.invoice} />
 }
