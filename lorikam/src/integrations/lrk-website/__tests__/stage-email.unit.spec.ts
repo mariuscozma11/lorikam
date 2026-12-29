@@ -1,7 +1,8 @@
+import type { StageMailRow } from "../stage-outbox"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import type { CheckoutRow } from "../outbox"
 import { parseStagePage, stageCutoff, stageDisposition } from "../stage-protocol"
-import { stageProgressUrl, stageResend } from "../stage-mail"
+import { stageEmailContent, stageProgressUrl, stageResend } from "../stage-mail"
 import { usesLrkStageEmail } from "../stage-worker"
 import { brandAttachments, previewBrandImages } from "../../../modules/resend-notification/emails/brand-images"
 import { renderEmail, TEMPLATES } from "../../../modules/resend-notification/emails/templates"
@@ -57,7 +58,7 @@ test("account link is order-specific and expired or revoked guests get no link",
 })
 
 test.each(Object.values(TEMPLATES))("%s uses the B2B brand assets and wrap-friendly public footer", (template) => {
-  const { html } = renderEmail(template, { overrides: { company_email: "ajutor@example.invalid" } })
+  const { html } = renderEmail(template, { order: { id: "order_example", display_id: 8 }, overrides: { company_email: "ajutor@example.invalid" } })
   expect(html).toContain('alt="Lorikam – Forge Your Legacy"')
   expect(html).toContain("width:100%")
   expect(html).toContain("overflow-wrap:anywhere")
@@ -82,4 +83,41 @@ test("Resend uses the event id, a bounded request and requires an accepted provi
   await expect(send("{}", sample.eventId)).rejects.toMatchObject({ retryable: true })
   expect(transport.mock.calls[0][1].headers).toMatchObject({ "Idempotency-Key": sample.eventId })
   expect(transport.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
+})
+
+test.each([
+  ["validated", true, "validat comanda"],
+  ["production", true, "Am început să lucrăm la produsele din comanda ta."],
+  ["packing", true, "etapa de ambalare"],
+  ["ready", false, "gata de ridicare"],
+  ["completed", false, "Comanda <strong>#TEST-1042</strong> a fost finalizată."],
+  ["cancelled", false, "ne poți răspunde la acest email."],
+] as const)("customer links for %s", (stage, showLink, text) => {
+  const checkout = { order_id: "order_example", envelope: { orderNumber: "TEST-1042" }, processor: { hasAccount: true } }
+  const { html } = stageEmailContent({ stage, handoff: "pickup" } as StageMailRow, checkout as CheckoutRow, "George", "test@example.com")
+  expect(html).toContain(text)
+  expect(html.includes("/account/orders/details/")).toBe(showLink)
+  expect(html.includes("Urmărește progresul comenzii")).toBe(showLink)
+})
+
+test("invoice links to the authenticated PDF by internal ID, never by display number", () => {
+  const { html } = renderEmail(TEMPLATES.INVOICE_ISSUED, { order: { id: "order_example", display_id: "TEST-1042" } })
+  expect(html).toContain('/api/lrk-orders/order_example/invoice"')
+  expect(html).toContain("Comenzi → <strong>#TEST-1042</strong>")
+  expect(() => renderEmail(TEMPLATES.INVOICE_ISSUED, { order: { id: "../x", display_id: 8 } })).toThrow()
+})
+
+test("each AWB keeps its own carrier link without sign-in or unsafe fallback", () => {
+  const { html } = renderEmail(TEMPLATES.ORDER_SHIPPED, {
+    order: { items: [{ product_title: "Tricou VLBL", quantity: 1 }] },
+    tracking_numbers: ["ONE", "TWO", "THREE", "FOUR"],
+    tracking_urls: [null, "https://www.cargus.ro/test?awb=TWO", "https://sameday.ro.evil.invalid/THREE", "https://sameday.ro/test/FOUR"],
+  })
+  expect(html).toContain("vor apărea")
+  expect(html.match(/Urmărește livrarea/g)).toHaveLength(2)
+  expect(html).toContain('TWO</strong><br/><a href="https://www.cargus.ro/test?awb=TWO"')
+  expect(html).toContain('FOUR</strong><br/><a href="https://sameday.ro/test/FOUR"')
+  expect(html).not.toContain("evil.invalid")
+  expect(html).not.toContain("Tricou VLBL")
+  expect(html).toContain("Urmărește livrarea</a></p><p>Echipa Lorikam</p>")
 })

@@ -40,18 +40,18 @@ export function stageEmailContent(row: StageMailRow, checkout: CheckoutRow, name
   const readyPickup = row.stage === "ready" && row.handoff === "pickup"
   const [heading, text] = {
     validated: ["Comanda ta a fost validată", `Am verificat detaliile și ți-am validat comanda ${reference}.`],
-    production: ["Comanda ta a intrat în producție", `Am început să lucrăm la echipamentul tău. Comanda ${reference} este acum în producție.`],
+    production: ["Comanda ta a intrat în producție", `Am început să lucrăm la produsele din comanda ta.`],
     packing: ["Îți pregătim comanda pentru predare", `Comanda ${reference} este în etapa de ambalare.`],
     ready: readyPickup
       ? ["Comanda ta este gata de ridicare", `Comanda ${reference} e pregătită și te așteaptă.`]
       : ["Comanda ta este gata de livrare", `Am terminat de ambalat comanda ${reference}. E gata de predare către curier.`],
-    completed: ["Comanda ta a fost finalizată", `Am finalizat comanda ${reference}. Mulțumim că ai ales Lorikam!`],
-    cancelled: ["Comanda ta a fost anulată", `Îți scriem să te anunțăm că am anulat comanda ${reference}.`],
+    completed: ["Comanda ta a fost finalizată", `Comanda ${reference} a fost finalizată.`],
+    cancelled: ["Comanda ta a fost anulată", `Îți scriem să te anunțăm că am anulat comanda ${reference}. Pentru mai multe informații, ne poți răspunde la acest email.`],
   }[row.stage]
   const due = row.due_date && row.stage !== "completed" && row.stage !== "cancelled" && !readyPickup
     ? `<p><strong>${row.handoff === "pickup" ? "Termen estimat de ridicare" : "Termen estimat de livrare"}: ${escapeHtml(row.due_date.split("-").reverse().join("."))}</strong></p>`
     : ""
-  const url = stageProgressUrl(checkout)
+  const url = ["ready", "completed", "cancelled"].includes(row.stage) ? undefined : stageProgressUrl(checkout)
   return {
     subject: `${heading} | Lorikam`,
     html: layout(heading, `

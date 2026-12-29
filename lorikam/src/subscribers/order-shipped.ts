@@ -17,7 +17,7 @@ export default async function shipmentCreatedHandler({
       return
     }
 
-    const { orderId, trackingNumbers } = await orderFromFulfillment(
+    const { orderId, trackingNumbers, trackingUrls } = await orderFromFulfillment(
       container,
       data.id
     )
@@ -29,6 +29,7 @@ export default async function shipmentCreatedHandler({
 
     await sendOrderEmail(container, orderId, TEMPLATES.ORDER_SHIPPED, {
       tracking_numbers: trackingNumbers,
+      tracking_urls: trackingUrls,
     })
   } catch (e: any) {
     logger.error(`shipment.created: failed — ${e?.message ?? e}`)

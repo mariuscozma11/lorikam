@@ -1,3 +1,4 @@
+import { storefrontUrl } from "./public-urls"
 import { brandImage } from "./brand-images"
 import { pickupLocation } from "../../../integrations/lrk-website/handoff"
 // Email templates rendered as plain HTML strings (no extra render deps).
@@ -104,10 +105,10 @@ export function layout(title: string, body: string, contactEmail?: string): stri
                   <a href="https://wa.me/40728029477" style="display:inline-block;margin:4px 12px 4px 0;color:#ffffff;">WhatsApp</a>
                   ${contactLink("mail_icon", `mailto:${contact}`, contact)}
                   ${contactLink("website_icon", "https://www.lorikam.com/", "www.lorikam.com")}
-                </div>
-                <div style="padding-top:6px;">
-                  ${socials.map(([icon, label, url]) =>
-                    `<a href="${url}" style="display:inline-block;margin-right:8px;text-decoration:none;">${brandImage(icon, label)}</a>`).join("")}
+                  <span style="display:inline-block;float:right;text-align:right;white-space:nowrap;margin:4px 0;">
+                    ${socials.map(([icon, label, url]) =>
+                      `<a href="${url}" style="display:inline-block;margin-left:8px;text-decoration:none;">${brandImage(icon, label)}</a>`).join("")}
+                  </span>
                 </div>
               </td>
             </tr>
@@ -150,8 +151,8 @@ export const EDITABLE_FIELDS = {
     subject: "Comanda #{{display_id}} a fost anulată — Lorikam",
     heading: "Comanda #{{display_id}} a fost anulată",
     intro:
-      "Comanda ta a fost anulată. Dacă ai plătit online, banii se întorc pe același card în 5-10 zile lucrătoare.",
-    outro: "Dacă nu tu ai cerut anularea, scrie-ne la {{contact_email}}.",
+      "Îți scriem să te anunțăm că am anulat comanda <strong>#{{display_id}}</strong>.",
+    outro: "Pentru mai multe informații, ne poți răspunde la acest email.",
   },
   "customer-welcome": {
     subject: "Bine ai venit la Lorikam!",
@@ -324,12 +325,8 @@ function orderPlaced(data: any): EmailContent {
           : ""
       }
       ${
-        // Regions and currencies are configured tax-inclusive, so the line
-        // items and shipping above already contain the VAT. Labelled plainly
-        // "TVA" this row reads as an extra charge and the column stops adding
-        // up to Total; "din care TVA" says it is a breakdown, not an addition.
         order.tax_total != null
-          ? `<tr><td style="padding:2px 0;color:#52525b;">din care TVA</td><td style="padding:2px 0;text-align:right;">${formatPrice(order.tax_total, currency)}</td></tr>`
+          ? `<tr><td style="padding:2px 0;color:#52525b;">TVA</td><td style="padding:2px 0;text-align:right;">${formatPrice(order.tax_total, currency)}</td></tr>`
           : ""
       }
       <tr>
@@ -414,34 +411,40 @@ function orderStatusEmail(
     })
     .join("")
 
-  const tracking: string[] = Array.isArray(data?.tracking_numbers)
-    ? data.tracking_numbers.filter(Boolean)
-    : []
+  const tracking: string[] = template === "order-shipped" && Array.isArray(data?.tracking_numbers)
+    ? data.tracking_numbers : []
+  const awbTitle = tracking.length ? `Am generat AWB-ul pentru comanda #${escapeHtml(displayId)}` : null
+  const intro = awbTitle
+    ? `Am înregistrat expedierea comenzii <strong>#${escapeHtml(displayId)}</strong> la curier.`
+    : copy(template, "intro", overrides, vars)
 
   const body = `
-    <h1 style="margin:0 0 8px;font-size:22px;">${copy(template, "heading", overrides, vars)}</h1>
+    <h1 style="margin:0 0 8px;font-size:22px;">${awbTitle || copy(template, "heading", overrides, vars)}</h1>
     <p style="margin:0 0 24px;color:#52525b;font-size:15px;">
-      ${copy(template, "intro", overrides, vars)}
+      ${intro}
     </p>
     ${
       tracking.length
-        ? `<p style="margin:0 0 24px;font-size:15px;">Număr AWB: <strong>${tracking.join(", ")}</strong></p>`
+        ? `<p>Informațiile de urmărire vor apărea după ce curierul preia și scanează coletul.</p>${tracking.map((number, i) => {
+            const url = trackingUrl(data.tracking_urls?.[i])
+            return `<p>Număr AWB: <strong>${escapeHtml(number)}</strong>${url ? `<br/><a href="${escapeHtml(url)}">Urmărește livrarea</a>` : ""}</p>`
+          }).join("")}<p>Echipa Lorikam</p>`
         : ""
     }
     ${
-      itemLines
+      !awbTitle && itemLines
         ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:16px;">${itemLines}</table>`
         : ""
     }
     ${
-      copy(template, "outro", overrides, vars)
+      !awbTitle && copy(template, "outro", overrides, vars)
         ? `<p style="margin:24px 0 0;color:#52525b;font-size:15px;line-height:1.6;">${copy(template, "outro", overrides, vars)}</p>`
         : ""
     }
   `
 
   return {
-    subject: copy(template, "subject", overrides, vars),
+    subject: awbTitle ? awbTitle + " | Lorikam" : copy(template, "subject", overrides, vars),
     html: layout(`Comanda #${displayId}`, body, contactEmail),
   }
 }
@@ -697,7 +700,39 @@ function orderPlacedMerchant(data: any): EmailContent {
   }
 }
 
+function trackingUrl(raw: unknown) {
+  if (typeof raw !== "string") return
+  try {
+    const url = new URL(raw)
+    if (url.protocol === "https:" && !url.username && !url.password && !url.port &&
+        /(^|\.)(sameday|cargus)\.ro$/i.test(url.hostname)) return url.href
+  } catch {
+    // A missing or malformed carrier link must not hide the tracking number.
+  }
+}
+
+function invoiceIssued(data: any): EmailContent {
+  const order = data?.order
+  if (!/^order_[a-zA-Z0-9_-]+$/.test(order?.id ?? "") || !order.display_id) {
+    throw new Error("Missing invoice order reference")
+  }
+  const ref = `<strong>#${escapeHtml(order.display_id)}</strong>`
+  const url = storefrontUrl(`/api/lrk-orders/${order.id}/invoice`)
+  const title = "Factura ta este disponibilă"
+  return {
+    subject: title + " | Lorikam",
+    html: layout(title, `
+      <h1 style="margin:0 0 16px;font-size:22px;">${title}</h1>
+      <p>Salut${order.customer?.first_name ? ", " + escapeHtml(order.customer.first_name) : ""}!</p>
+      <p>Am emis factura pentru comanda ${ref}. O poți descărca în format PDF din contul tău.
+      Intră în Comenzi → ${ref} și alege „Factură și plată”. Sau, mai simplu, accesează linkul de mai jos:</p>
+      <p><a href="${escapeHtml(url)}">Descarcă factura PDF</a></p>
+      <p>Echipa Lorikam</p>`, contactAddress(data.overrides)),
+  }
+}
+
 export const TEMPLATES = {
+  INVOICE_ISSUED: "invoice-issued",
   ORDER_PLACED: "order-placed",
   ORDER_SHIPPED: "order-shipped",
   ORDER_DELIVERED: "order-delivered",
@@ -711,6 +746,8 @@ export const TEMPLATES = {
 
 export function renderEmail(template: string, data: any): EmailContent {
   switch (template) {
+    case TEMPLATES.INVOICE_ISSUED:
+      return invoiceIssued(data)
     case TEMPLATES.ORDER_PLACED:
       return orderPlaced(data)
     case TEMPLATES.ORDER_SHIPPED:

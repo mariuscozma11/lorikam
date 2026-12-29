@@ -55,7 +55,8 @@ test.each([
       ([, name, value]) => [name, value] as const),
   )
   expect(rows.get(label)).toBe(shipping)
-  expect(rows.get("din care TVA")).toBe(tax)
+  expect(rows.has("din care TVA")).toBe(false)
+  expect(rows.get("TVA")).toBe(tax)
   expect(rows.get("Total")).toBe(total)
 })
 

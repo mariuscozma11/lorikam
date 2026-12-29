@@ -88,16 +88,16 @@ export async function orderFromFulfillment(
   const query = container.resolve("query")
   const { data } = await query.graph({
     entity: "fulfillment",
-    fields: ["id", "order.id", "labels.tracking_number"],
+    fields: ["id", "order.id", "labels.tracking_number", "labels.tracking_url"],
     filters: { id: fulfillmentId },
   })
 
   const fulfillment = data?.[0] as any
 
+  const labels = (fulfillment?.labels ?? []).filter((label: { tracking_number?: string }) => label?.tracking_number)
   return {
     orderId: fulfillment?.order?.id as string | undefined,
-    trackingNumbers: (fulfillment?.labels ?? [])
-      .map((l: any) => l?.tracking_number)
-      .filter(Boolean) as string[],
+    trackingNumbers: labels.map((label: { tracking_number: string }) => label.tracking_number),
+    trackingUrls: labels.map((label: { tracking_url?: string }) => label.tracking_url),
   }
 }
