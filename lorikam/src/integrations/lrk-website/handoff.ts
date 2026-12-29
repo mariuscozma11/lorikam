@@ -20,9 +20,9 @@ export async function shippingOption(query: { graph: (input: any) => Promise<{ d
   return option
 }
 export function pickupLocation() {
-  const address = process.env.LORIKAM_PICKUP_ADDRESS?.trim() || "Str. George Pop de B\u0103se\u0219ti 41, SAD 1, Timi\u0219oara, Timi\u0219"
+  const address = process.env.LORIKAM_PICKUP_ADDRESS?.replace(/,?\s*\bSAD\s*1\b/gi, "").trim() || "Str. George Pop de B\u0103se\u0219ti 41, Timi\u0219oara, Timi\u0219"
   const hours = process.env.LORIKAM_PICKUP_HOURS?.trim() || "Luni\u2013vineri 08:30\u201311:30"
-  const query = encodeURIComponent(address)
+  const query = encodeURIComponent("Lorikam, Timișoara")
   return {
     address, hours,
     waze: "https://www.waze.com/ul?q=" + query + "&navigate=yes",

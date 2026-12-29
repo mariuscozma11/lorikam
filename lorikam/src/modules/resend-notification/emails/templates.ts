@@ -247,7 +247,7 @@ function copy(
 
 export function pickupBlock() {
   const location = pickupLocation()
-  return `<p><strong>Ridicare personal\u0103</strong><br/>${escapeHtml(location.address)}<br/>${escapeHtml(location.hours)}
+  return `<p><strong>Ridicare personal\u0103</strong><br/><a href="${escapeHtml(location.googleMaps)}" style="color:inherit;text-decoration:none;">${escapeHtml(location.address)}</a><br/>${escapeHtml(location.hours)}
     <br/><a href="${escapeHtml(location.waze)}">Waze</a> &nbsp; <a href="${escapeHtml(location.googleMaps)}">Google Maps</a></p>`
 }
 

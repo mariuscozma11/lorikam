@@ -271,11 +271,12 @@ const NavBar = ({
           <div className="flex items-center justify-end gap-x-0.5 shrink-0 small:flex-1 small:basis-0">
             <LocalizedClientLink
               href="/account"
-              className={clx(iconButtonClass, "hidden small:flex")}
+              className={clx(iconButtonClass, "w-14 shrink-0 flex-col gap-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-fg-base/20")}
               data-testid="nav-account-link"
-              aria-label="Cont"
+              aria-label="Contul meu"
             >
-              <User size="20" />
+              <User size="18" />
+              <span className="whitespace-nowrap text-[10px] leading-none">Contul meu</span>
             </LocalizedClientLink>
 
             {cartSlot}

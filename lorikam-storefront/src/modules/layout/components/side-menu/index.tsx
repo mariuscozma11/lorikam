@@ -243,7 +243,7 @@ const SideMenu = ({ teams = [] }: SideMenuProps) => {
                       className="flex items-center justify-center gap-x-2 h-12 rounded-xl border border-black/[0.09] text-sm font-medium text-ui-fg-base active:bg-ui-bg-subtle transition-colors"
                     >
                       <User size="18" />
-                      Cont
+                      Contul meu
                     </LocalizedClientLink>
                     <LocalizedClientLink
                       href="/cart"

@@ -60,7 +60,7 @@ export function stageEmailContent(row: StageMailRow, checkout: CheckoutRow, name
       <p>${text}</p>
       ${due}
       ${readyPickup ? pickupBlock() : ""}
-      ${url ? `<p>Poți urmări comanda în <a href="${escapeHtml(url)}">portalul Lorikam</a>.</p>` : ""}
+      ${url ? `<p><a href="${escapeHtml(url)}">Urmărește progresul comenzii</a></p>` : ""}
       <p>Echipa Lorikam</p>`, contact),
   }
 }

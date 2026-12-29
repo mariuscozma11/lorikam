@@ -140,13 +140,8 @@ async function getCountryCode(
  * Middleware to handle region selection and onboarding status.
  */
 export async function middleware(request: NextRequest) {
-  let redirectUrl = request.nextUrl.href
-
-  let response = NextResponse.redirect(redirectUrl, 307)
-
-  let cacheIdCookie = request.cookies.get("_medusa_cache_id")
-
-  let cacheId = cacheIdCookie?.value || crypto.randomUUID()
+  const cacheIdCookie = request.cookies.get("_medusa_cache_id")
+  const cacheId = cacheIdCookie?.value || crypto.randomUUID()
 
   const regionMap = await getRegionMap(cacheId)
 
@@ -157,20 +152,13 @@ export async function middleware(request: NextRequest) {
   const countryCode =
     (regionMap && (await getCountryCode(request, regionMap))) || DEFAULT_REGION
 
-  const urlHasCountryCode =
-    countryCode && request.nextUrl.pathname.split("/")[1].includes(countryCode)
+  const urlHasCountryCode = request.nextUrl.pathname.split("/")[1].toLowerCase() === countryCode
 
-  // if one of the country codes is in the url and the cache id is set, return next
-  if (urlHasCountryCode && cacheIdCookie) {
-    return NextResponse.next()
-  }
-
-  // if one of the country codes is in the url and the cache id is not set, set the cache id and redirect
-  if (urlHasCountryCode && !cacheIdCookie) {
-    response.cookies.set("_medusa_cache_id", cacheId, {
-      maxAge: 60 * 60 * 24,
-    })
-
+  if (urlHasCountryCode) {
+    const response = NextResponse.next()
+    if (!cacheIdCookie?.value) {
+      response.cookies.set("_medusa_cache_id", cacheId, { maxAge: 60 * 60 * 24 })
+    }
     return response
   }
 
@@ -184,16 +172,10 @@ export async function middleware(request: NextRequest) {
 
   const queryString = request.nextUrl.search ? request.nextUrl.search : ""
 
-  // If no country code is set, we redirect to the relevant region.
-  // countryCode is always truthy now (it falls back to DEFAULT_REGION above),
-  // so the old "no valid regions" 500 branch is gone on purpose: a misconfigured
-  // or briefly unreachable backend must not blank the storefront.
-  if (!urlHasCountryCode) {
-    redirectUrl = `${request.nextUrl.origin}/${countryCode}${redirectPath}${queryString}`
-    response = NextResponse.redirect(`${redirectUrl}`, 307)
-  }
-
-  return response
+  return NextResponse.redirect(
+    `${request.nextUrl.origin}/${countryCode}${redirectPath}${queryString}`,
+    307
+  )
 }
 
 export const config = {

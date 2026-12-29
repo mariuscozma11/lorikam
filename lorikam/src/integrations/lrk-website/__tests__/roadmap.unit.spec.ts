@@ -197,8 +197,9 @@ describe("checkout handoff and contact", () => {
     expect(result.delivery.method).toBe("pickup")
     expect(result.delivery.address).toBeUndefined()
     const location = pickupLocation()
-    expect(new URL(location.waze).searchParams.get("q")).toBe(location.address)
-    expect(new URL(location.googleMaps).searchParams.get("query")).toBe(location.address)
+    expect(location.address).not.toMatch(/SAD\s*1/i)
+    expect(new URL(location.waze).searchParams.get("q")).toBe("Lorikam, Timișoara")
+    expect(new URL(location.googleMaps).searchParams.get("query")).toBe("Lorikam, Timișoara")
   })
 })
 
@@ -208,6 +209,7 @@ it("renders pickup and courier confirmations using the editable Website email fr
   const pickup = renderEmail(TEMPLATES.ORDER_PLACED, { order: { ...product, isPickup: true }, progress_url: guestUrl })
   expect(pickup.html).toContain(guestUrl)
   expect(pickup.html).toContain(pickupLocation().address)
+  expect(pickup.html).toContain(`href="${pickupLocation().googleMaps.replace(/&/g, "&amp;")}" style="color:inherit;text-decoration:none;">${pickupLocation().address}</a>`)
   expect(pickup.html).toContain(pickupLocation().hours)
   expect(pickup.html).toContain("Google Maps")
   expect(pickup.html).toContain("Waze")
@@ -244,4 +246,18 @@ it("skips courier notifications for pickup and keeps them for Cargus", async () 
   expect(createNotifications).not.toHaveBeenCalled()
   expect(await send(container, "order_cargus", TEMPLATES.ORDER_SHIPPED)).toBe(true)
   expect(createNotifications).toHaveBeenCalledWith(expect.objectContaining({ template: TEMPLATES.ORDER_SHIPPED }))
+})
+
+test("pickup directions use the Lorikam listing even with a legacy address override", () => {
+  const prior = process.env.LORIKAM_PICKUP_ADDRESS
+  try {
+    process.env.LORIKAM_PICKUP_ADDRESS = "Str. George Pop de Băsești 41, SAD 1, Timișoara, Timiș"
+    const location = pickupLocation()
+    expect(location.address).toBe("Str. George Pop de Băsești 41, Timișoara, Timiș")
+    expect(new URL(location.googleMaps).searchParams.get("query")).toBe("Lorikam, Timișoara")
+    expect(new URL(location.waze).searchParams.get("q")).toBe("Lorikam, Timișoara")
+  } finally {
+    if (prior === undefined) delete process.env.LORIKAM_PICKUP_ADDRESS
+    else process.env.LORIKAM_PICKUP_ADDRESS = prior
+  }
 })

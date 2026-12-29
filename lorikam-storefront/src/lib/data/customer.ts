@@ -1,6 +1,7 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { safeAccountOrderPath } from "@lib/util/account-order-path"
 import translateAuthError, {
   MIN_PASSWORD_LENGTH,
   RESET_LINK_INVALID,
@@ -22,10 +23,10 @@ import {
 } from "./cookies"
 
 export const retrieveCustomer =
-  async (): Promise<HttpTypes.StoreCustomer | null> => {
+  async (fresh = false): Promise<HttpTypes.StoreCustomer | null> => {
     const authHeaders = await getAuthHeaders()
 
-    if (!authHeaders) return null
+    if (!("authorization" in authHeaders)) return null
 
     const headers = {
       ...authHeaders,
@@ -42,8 +43,7 @@ export const retrieveCustomer =
           fields: "*orders",
         },
         headers,
-        next,
-        cache: "force-cache",
+        ...(fresh ? { cache: "no-store" } : { next, cache: "force-cache" }),
       })
       .then(({ customer }) => customer)
       .catch(() => null)
@@ -114,23 +114,24 @@ export async function login(_currentState: unknown, formData: FormData) {
   const email = formData.get("email") as string
   const password = formData.get("password") as string
 
+  const orderReturnTo = safeAccountOrderPath(formData.get("orderReturnTo"))
   try {
-    await sdk.auth
-      .login("customer", "emailpass", { email, password })
-      .then(async (token) => {
-        await setAuthToken(token as string)
-        const customerCacheTag = await getCacheTag("customers")
-        revalidateTag(customerCacheTag)
-      })
+    const token = (await sdk.auth.login("customer", "emailpass", { email, password })) as string
+    if (orderReturnTo) {
+      // Keep the form visible if cart transfer fails before returning to the order.
+      await transferCustomerCart({ authorization: `Bearer ${token}` })
+    }
+
+    await setAuthToken(token)
+    const customerCacheTag = await getCacheTag("customers")
+    revalidateTag(customerCacheTag)
+
+    if (!orderReturnTo) await transferCart()
   } catch (error: any) {
     return error.toString()
   }
 
-  try {
-    await transferCart()
-  } catch (error: any) {
-    return error.toString()
-  }
+  if (orderReturnTo) redirect(orderReturnTo)
 }
 
 /**
@@ -251,14 +252,17 @@ export async function signout(countryCode: string) {
 }
 
 export async function transferCart() {
+  await transferCustomerCart()
+}
+
+async function transferCustomerCart(authHeaders?: { authorization: string }) {
   const cartId = await getCartId()
 
   if (!cartId) {
     return
   }
 
-  const headers = await getAuthHeaders()
-
+  const headers = authHeaders ?? (await getAuthHeaders())
   await sdk.store.cart.transferCart(cartId, {}, headers)
 
   const cartCacheTag = await getCacheTag("carts")

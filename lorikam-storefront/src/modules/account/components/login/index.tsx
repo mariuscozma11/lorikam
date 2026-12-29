@@ -7,9 +7,10 @@ import { useActionState } from "react"
 
 type Props = {
   setCurrentView: (view: LOGIN_VIEW) => void
+  orderReturnTo?: string
 }
 
-const Login = ({ setCurrentView }: Props) => {
+const Login = ({ setCurrentView, orderReturnTo }: Props) => {
   const [message, formAction] = useActionState(login, null)
 
   return (
@@ -22,6 +23,7 @@ const Login = ({ setCurrentView }: Props) => {
         Conectează-te pentru o experiență de cumpărături îmbunătățită.
       </p>
       <form className="w-full" action={formAction}>
+        {orderReturnTo && <input type="hidden" name="orderReturnTo" value={orderReturnTo} />}
         <div className="flex flex-col w-full gap-y-2">
           <Input
             label="Email"

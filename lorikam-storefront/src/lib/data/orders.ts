@@ -5,7 +5,20 @@ import medusaError from "@lib/util/medusa-error"
 import { getAuthHeaders, getCacheOptions } from "./cookies"
 import { HttpTypes } from "@medusajs/types"
 
-export const retrieveOrder = async (id: string) => {
+export const customerOwnsOrder = async (id: string, customerId: string) => {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers)) return false
+
+  const { orders } = await sdk.client.fetch<HttpTypes.StoreOrderListResponse>("/store/orders", {
+    method: "GET",
+    query: { id, fields: "id,customer_id", limit: 1 },
+    headers,
+    cache: "no-store",
+  })
+  return orders.some((order) => order.id === id && order.customer_id === customerId)
+}
+
+export const retrieveOrder = async (id: string, privateRead = false) => {
   const headers = {
     ...(await getAuthHeaders()),
   }
@@ -15,15 +28,15 @@ export const retrieveOrder = async (id: string) => {
   }
 
   return sdk.client
-    .fetch<HttpTypes.StoreOrderResponse>(`/store/orders/${id}`, {
+    .fetch<HttpTypes.StoreOrderResponse>(`/store/orders/${encodeURIComponent(id)}`, {
       method: "GET",
       query: {
         fields:
-          "*payment_collections.payments,+shipping_methods.data,*items,*items.metadata,*items.variant,*items.product",
+          "*payment_collections.payments,+shipping_methods.data,*items,*items.metadata,*items.variant,*items.product" +
+          (privateRead ? ",+customer_id" : ""),
       },
       headers,
-      next,
-      cache: "force-cache",
+      ...(privateRead ? { cache: "no-store" } : { next, cache: "force-cache" }),
     })
     .then(({ order }) => order)
     .catch((err) => medusaError(err))

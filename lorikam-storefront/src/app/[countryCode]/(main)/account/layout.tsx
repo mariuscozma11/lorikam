@@ -22,7 +22,7 @@ export default async function AccountPageLayout({
   dashboard?: React.ReactNode
   login?: React.ReactNode
 }) {
-  const customer = await retrieveCustomer().catch(() => null)
+  const customer = await retrieveCustomer(true).catch(() => null)
 
   return (
     <AccountLayout customer={customer}>
