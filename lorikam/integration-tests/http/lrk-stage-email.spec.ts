@@ -110,7 +110,7 @@ integration("LRK stage mail with isolated PostgreSQL", () => {
     expect(claims.find(Boolean)?.lease).not.toBe("dead-worker")
   })
 
-  it("prioritizes cancellation, skips old and superseded stages and sends private pickup mail", async () => {
+  it("prioritizes cancellation, skips old and superseded stages and omits tracking links from cancellation and pickup mail", async () => {
     const previousOrigin = process.env.STOREFRONT_URL
     const previousSecret = process.env.JWT_SECRET
     process.env.STOREFRONT_URL = "https://shop.invalid"
@@ -136,9 +136,14 @@ integration("LRK stage mail with isolated PostgreSQL", () => {
       })
       await runStageEmail(container, source, client, send)
       expect(accepted.map(entry => entry.key)).toEqual([events[4].eventId, events[2].eventId])
-      expect(accepted[0].body.html).toContain("/ro/account/orders/details/order_test")
+      expect(accepted[0].body.html).toContain("am anulat comanda <strong>#123</strong>")
+      for (const { body } of accepted) {
+        expect(body.html).not.toContain("/account/orders/details/")
+        expect(body.html).not.toContain("order-progress#")
+        expect(body.html).not.toContain("Urmărește progresul comenzii")
+      }
       const html = accepted[1].body.html
-      for (const fragment of ["order-progress#order_guest.", "Timișoara", "08:30", "Waze", "Google Maps", "&lt;Client&gt;"]) {
+      for (const fragment of ["gata de ridicare", "Timișoara", "08:30", "Waze", "Google Maps", "&lt;Client&gt;"]) {
         expect(html).toContain(fragment)
       }
       expect(accepted[1].body.attachments).toHaveLength(7)
@@ -159,8 +164,10 @@ integration("LRK stage mail with isolated PostgreSQL", () => {
     await order("test")
     await order("expired")
     await order("changed", { account: false })
-    const events = [event(1, "ready"), event(2, "ready", "expired"), event(3, "ready", "changed")]
-    const { client } = fixture(events, Object.fromEntries(events.map(entry => [entry.externalId, "Gata de ridicare"])))
+    const events = [event(1, "production"), event(2, "ready", "expired"), event(3, "production", "changed")]
+    const { client } = fixture(events, {
+      order_test: "În producție", order_expired: "Gata de ridicare", order_changed: "În producție",
+    })
     const provider = new Map<string, string>()
     const queries: string[] = []
     const send = stageResend("synthetic-resend", async (_input, init) => {
@@ -179,6 +186,7 @@ integration("LRK stage mail with isolated PostgreSQL", () => {
     try {
       await runStageEmail(container, source, client, send)
       expect(provider.size).toBe(3)
+      expect(provider.get(events[0].eventId)).toContain("/ro/account/orders/details/order_test")
       expect(provider.get(events[2].eventId)).toContain("order-progress#order_changed.")
       await db(stageMailTable).update({ next_attempt_at: new Date(0) })
       await db(stageMailTable).where({ order_id: "order_expired" }).update({
