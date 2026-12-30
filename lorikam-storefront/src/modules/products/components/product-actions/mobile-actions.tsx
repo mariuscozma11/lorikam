@@ -21,6 +21,7 @@ type MobileActionsProps = {
   inStock?: boolean
   handleAddToCart: () => void
   isAdding?: boolean
+  addError?: string | null
   show: boolean
   optionsDisabled: boolean
   colorMap?: ColorMap
@@ -37,6 +38,7 @@ const MobileActions: React.FC<MobileActionsProps> = ({
   inStock,
   handleAddToCart,
   isAdding,
+  addError,
   show,
   optionsDisabled,
   colorMap,
@@ -137,6 +139,7 @@ const MobileActions: React.FC<MobileActionsProps> = ({
                 </div>
               </div>
             )}
+            {addError && <p className="w-full text-sm text-rose-600">{addError}</p>}
             <div className={clx("grid grid-cols-2 w-full gap-x-4", {
               "!grid-cols-1": isSimple
             })}>

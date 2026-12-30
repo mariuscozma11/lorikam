@@ -57,6 +57,28 @@ test("server guard rejects a non-loopback socket before resolving it", () => {
   assert.match(result.stderr, /W1 denied non-loopback network connection/)
 })
 
+test("rejected cart add does not mutate and repeated deliberate actions merge quantities", async () => {
+  const fixture = await startFixture()
+  try {
+    fixture.reset({ cart: "empty" })
+    const id = fixture.ids().cart
+    const post = () => fetch(fixture.origin + "/store/carts/" + id + "/line-items", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ variant_id: variantId, quantity: 1 }),
+    })
+    fixture.set({ cartAdd: "rejected" })
+    assert.equal((await post()).status, 400)
+    assert.deepEqual(fixture.lines(id), [])
+    fixture.set({ cartAdd: "ok" })
+    assert.equal((await post()).status, 200)
+    assert.equal((await post()).status, 200)
+    assert.deepEqual(fixture.lines(id), [{ variantId, quantity: 2 }])
+    assert.deepEqual(fixture.inspect().calls.map(call => call.status), [400, 200, 200])
+  } finally {
+    await fixture.stop()
+  }
+})
+
 test("fixture settles only after held requests close and reports bounded timeouts", async () => {
   const fixture = await startFixture()
   try {

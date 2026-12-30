@@ -2,6 +2,7 @@
 
 const http = require("node:http")
 const { EventEmitter, once } = require("node:events")
+const { isDeepStrictEqual } = require("node:util")
 const { deflateSync } = require("node:zlib")
 
 const marker = "W1 QA Tricou 85"
@@ -114,7 +115,7 @@ function startState(options = {}) {
     seed: { cart: "empty", user: "guest", ...options },
     carts: new Map(), orders: new Map(), addresses: new Map(), calls: [], unknown: [],
     intents: new Set(), ordersCreated: new Set(), captures: new Set(), emails: new Set(), events: new Set(),
-    verify: "ok", stripe: "ok", complete: "ok", guest: "active", progress: "active",
+    verify: "ok", stripe: "ok", complete: "ok", guest: "active", progress: "active", cartAdd: "ok", nextLine: 0,
     confirmationWaiters: new Set(),
   }
 }
@@ -354,11 +355,20 @@ async function startFixture() {
           const input = await readBody(request)
           if (!action) Object.assign(cart, input)
           else if (action === "line-items") {
-            const item = cart.items.find(row => row.id === itemId)
+            if (!itemId && state.cartAdd === "rejected") return failure(400, "Fixture refused the add")
+            const metadata = input.metadata ?? {}
+            const item = itemId
+              ? cart.items.find(row => row.id === itemId)
+              : cart.items.find(row => row.variant_id === input.variant_id && isDeepStrictEqual(row.metadata, metadata))
             const variant = products[0].variants.find(row => row.id === input.variant_id)
-            if (item) cart.items = cart.items.map(row => row === item ? lineFor(products[0], row.variant, input.quantity) : row)
-            else if (variant?.inventory_quantity) cart.items.push(lineFor(products[0], variant, input.quantity ?? 1))
-            else return failure(400, "Stock changed")
+            if (item) {
+              const quantity = itemId ? input.quantity : item.quantity + (input.quantity ?? 1)
+              const line = lineFor(products[0], item.variant, quantity)
+              cart.items = cart.items.map(row => row === item ? { ...line, id: item.id, metadata: item.metadata } : row)
+            } else if (variant?.inventory_quantity) {
+              const line = lineFor(products[0], variant, input.quantity ?? 1)
+              cart.items.push({ ...line, id: line.id + "_" + ++state.nextLine, metadata })
+            } else return failure(400, "Stock changed")
           } else if (action === "shipping-methods") {
             if (input.option_id !== pickup.id) return failure(400, "Shipping option not found")
             cart.shipping_methods = makeCart(id, products[0], { cart: "review" }).shipping_methods

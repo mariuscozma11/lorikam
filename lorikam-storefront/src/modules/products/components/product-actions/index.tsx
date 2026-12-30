@@ -11,8 +11,8 @@ import CustomizationFields, {
   validateCustomizationFields,
 } from "@modules/products/components/customization-fields"
 import { isEqual } from "lodash"
-import { useParams } from "next/navigation"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useParams, useRouter } from "next/navigation"
+import { useEffect, useMemo, useRef, useState, useTransition } from "react"
 import ProductPrice from "../product-price"
 import MobileActions from "./mobile-actions"
 
@@ -42,9 +42,13 @@ export default function ProductActions({
   lrkCheckout = false,
 }: ProductActionsProps) {
   const [options, setOptions] = useState<Record<string, string | undefined>>({})
+  const router = useRouter()
   const [isAdding, setIsAdding] = useState(false)
+  const [isRefreshing, startRefresh] = useTransition()
+  const [addError, setAddError] = useState<string | null>(null)
   const [isInteractive, setIsInteractive] = useState(false)
-  const actionsDisabled = !isInteractive || !!disabled || isAdding
+  const cartUpdating = isAdding || isRefreshing
+  const actionsDisabled = !isInteractive || !!disabled || cartUpdating
   const [quantity, setQuantity] = useState(1)
   const [customizationValues, setCustomizationValues] = useState<Record<string, string>>({})
   const [customizationErrors, setCustomizationErrors] = useState<Record<string, string>>({})
@@ -183,6 +187,7 @@ export default function ProductActions({
       if (!isValid) return null
     }
 
+    setAddError(null)
     setIsAdding(true)
 
     // Build metadata with customizations if present. Labels ride along so the
@@ -199,21 +204,27 @@ export default function ProductActions({
         }
       : undefined
 
-    await addToCart({
-      variantId: selectedVariant.id,
-      quantity,
-      countryCode,
-      metadata,
-    })
+    try {
+      await addToCart({
+        variantId: selectedVariant.id,
+        quantity,
+        countryCode,
+        metadata,
+      })
 
-    // Reset customization values and quantity after adding to cart
-    if (customizationFields.length > 0) {
-      setCustomizationValues({})
-      setCustomizationErrors({})
+      if (customizationFields.length > 0) {
+        setCustomizationValues({})
+        setCustomizationErrors({})
+      }
+      setQuantity(1)
+
+      // Read the revalidated cart in the current navigation after the write.
+      startRefresh(() => router.refresh())
+    } catch {
+      setAddError("Nu am putut adăuga produsul în coș. Încearcă din nou.")
+    } finally {
+      setIsAdding(false)
     }
-    setQuantity(1)
-
-    setIsAdding(false)
   }
 
   return (
@@ -298,7 +309,7 @@ export default function ProductActions({
             }
             variant="primary"
             className="flex-1 h-10"
-            isLoading={isAdding}
+            isLoading={cartUpdating}
             data-testid="add-product-button"
           >
             {!selectedVariant || !isValidVariant
@@ -308,14 +319,20 @@ export default function ProductActions({
               : "Adaugă în coș"}
           </Button>
         </div>
+        {addError && (
+          <p role="alert" data-testid="cart-add-error" className="text-sm text-rose-600">
+            {addError}
+          </p>
+        )}
         <MobileActions
+          addError={addError}
           product={product}
           variant={selectedVariant}
           options={options}
           updateOptions={setOptionValue}
           inStock={inStock}
           handleAddToCart={handleAddToCart}
-          isAdding={isAdding}
+          isAdding={cartUpdating}
           show={!inView}
           optionsDisabled={actionsDisabled}
           colorMap={colorMap}
