@@ -1,4 +1,5 @@
 import { login } from "@lib/data/customer"
+import { safeAccountOrderPath, safeInvoicePath } from "@lib/util/account-order-path"
 import { LOGIN_VIEW } from "@modules/account/templates/login-template"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
@@ -15,7 +16,9 @@ async function loginWithReturn(currentState: unknown, formData: FormData) {
   if (typeof result === "object") {
     // The server validated the destination. A document navigation also works
     // when the destination is the current route served after a cross-site link.
-    window.location.replace(result.returnTo)
+    const target = safeAccountOrderPath(result.returnTo) ?? safeInvoicePath(result.returnTo)
+    if (!target) return "Nu am putut deschide pagina cerută."
+    window.location.replace(target)
     return
   }
   return result
