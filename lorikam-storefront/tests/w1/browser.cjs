@@ -223,6 +223,17 @@ function completedCalls(fixture, suffix) {
   return fixture.inspect().calls.filter(call => call.method === "POST" && call.path.endsWith(suffix) && call.ms !== null).length
 }
 
+function hasOneVisibleCartItem() {
+  const visible = element =>
+    typeof element.checkVisibility === "function"
+      ? element.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+      : element.getClientRects().length > 0 && getComputedStyle(element).visibility === "visible"
+  const links = [...document.querySelectorAll('a[data-testid="nav-cart-link"]')].filter(visible)
+  if (links.length !== 1 || links[0].getAttribute("aria-label") !== "Coș (1)") return false
+  const badges = [...links[0].querySelectorAll('[data-testid="cart-item-count"]')].filter(visible)
+  return badges.length === 1 && badges[0].textContent.trim() === "1"
+}
+
 async function caseCart({ page, origin, fixture }) {
   await go(page, origin, routes.cart)
   await visible(locator(page, "empty-cart-message"))
@@ -239,7 +250,7 @@ async function caseCart({ page, origin, fixture }) {
   assert.equal(await soldOut.isDisabled(), true)
   assert.equal(callCount(fixture, "/line-items"), 0)
   await selectAndAdd(page)
-  await visibleText(locator(page, "nav-cart-link"), /1/)
+  await page.waitForFunction(hasOneVisibleCartItem)
   await fit(page)
   await go(page, origin, routes.cart)
   const rows = locator(page, "product-row")
@@ -253,6 +264,8 @@ async function caseCart({ page, origin, fixture }) {
   assert.equal(await rows.count(), 1)
   assert.match(await locator(page, "product-variant").innerText(), /M/)
   assert.equal(await quantity.inputValue(), "1")
+  await fixture.settled()
+  assert.equal(callCount(fixture, "/line-items"), 1)
 }
 
 async function casePhone({ page, origin, fixture, seed }) {
@@ -470,4 +483,4 @@ const matrix = [
   ["C09", "progress-lrk-offline", caseProgress, { mode: "offline" }],
 ].map(([id, name, exercise, seed]) => ({ id, name, exercise, seed }))
 
-module.exports = { launchBrowser, openContext, viewports, matrix, go, visible, visibleText, fit, selectAndAdd, variantId }
+module.exports = { launchBrowser, openContext, viewports, matrix, go, visible, visibleText, fit, selectAndAdd, variantId, hasOneVisibleCartItem }
