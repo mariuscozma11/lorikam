@@ -223,6 +223,7 @@ export default function ProductActions({
       cartCount?.publishCount(count)
       if (count === null) {
         setAddError("Nu am putut confirma actualizarea. Verifică mai întâi coșul.")
+        return
       }
       // Read the revalidated cart in the current navigation after the write.
       startRefresh(() => router.refresh())
