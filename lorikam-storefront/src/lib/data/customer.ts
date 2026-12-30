@@ -1,7 +1,7 @@
 "use server"
 
 import { sdk } from "@lib/config"
-import { safeAccountOrderPath } from "@lib/util/account-order-path"
+import { safeAccountOrderPath, safeInvoicePath } from "@lib/util/account-order-path"
 import translateAuthError, {
   MIN_PASSWORD_LENGTH,
   RESET_LINK_INVALID,
@@ -114,7 +114,8 @@ export async function login(_currentState: unknown, formData: FormData) {
   const email = formData.get("email") as string
   const password = formData.get("password") as string
 
-  const orderReturnTo = safeAccountOrderPath(formData.get("orderReturnTo"))
+  const returnTarget = formData.get("orderReturnTo")
+  const orderReturnTo = safeAccountOrderPath(returnTarget) ?? safeInvoicePath(returnTarget)
   try {
     const token = (await sdk.auth.login("customer", "emailpass", { email, password })) as string
     if (orderReturnTo) {

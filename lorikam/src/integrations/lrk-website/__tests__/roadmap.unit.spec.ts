@@ -148,6 +148,7 @@ it("reports refunds while confirmation is failing and skips a previously reporte
 
 it("stops automatic email delivery past the provider deduplication window while keeping monitoring", async () => {
   const { lrk, stripe } = services()
+  stripe.intent.mockResolvedValue(intent("succeeded"))
   const awaiting = row("confirmation", { processor: { confirmationStartedAt: Date.now() - 24 * 60 * 60_000 } })
   expect(await runStage(container, awaiting, lrk, stripe)).toMatchObject({
     stage: "monitor", incident: "confirmation_outcome_uncertain",

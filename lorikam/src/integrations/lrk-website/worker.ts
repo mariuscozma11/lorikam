@@ -26,8 +26,12 @@ export async function reconcileRefunds(row: CheckoutRow, refunds: StripeRefund[]
   const processor = { ...row.processor }
   const total = row.envelope!.amounts.totalCents
   const succeeded = refunds.filter(refund => refund.status === "succeeded")
+  const ids = new Set(succeeded.map(refund => refund.id))
+  const refunded = succeeded.reduce((sum, refund) => sum + refund.amount, 0)
+  if (ids.size !== succeeded.length || succeeded.some(refund => typeof refund.id !== "string" || !refund.id.trim()) ||
+      processor.reportedRefunds?.some(id => !ids.has(id))) incident("stripe_refund_history_inconsistent")
   if (succeeded.some(refund => refund.currency !== "ron" || !Number.isSafeInteger(refund.amount) || refund.amount <= 0) ||
-      succeeded.reduce((sum, refund) => sum + refund.amount, 0) > total) incident("invalid_stripe_refund_amount")
+      refunded > total) incident("invalid_stripe_refund_amount")
   const reported = new Set(processor.reportedRefunds ?? [])
   for (const refund of succeeded) {
     if (reported.has(refund.id)) continue
@@ -35,7 +39,6 @@ export async function reconcileRefunds(row: CheckoutRow, refunds: StripeRefund[]
       await lrk.payment(row.order_id!, {
         eventId: refund.id, status: "refunded", reference: row.payment_reference, totalCents: total, currency: "RON",
       })
-      processor.terminalStatus = "refunded"
     } else {
       await lrk.refund(row.order_id!, {
         eventId: refund.id, reference: row.payment_reference, amountCents: refund.amount, currency: "RON",
@@ -43,6 +46,8 @@ export async function reconcileRefunds(row: CheckoutRow, refunds: StripeRefund[]
     }
     reported.add(refund.id)
   }
+  // Only after every successful refund has been acknowledged by LRK, including replays.
+  if (refunded === total && refunded > 0) processor.terminalStatus = "refunded"
   processor.reportedRefunds = [...reported]
   return processor
 }
@@ -123,14 +128,13 @@ export async function runStage(container: MedusaContainer, row: CheckoutRow, lrk
       })
       return { stage: "confirmation", ...(processor.hasAccount === false && !row.guest_nonce ? newGuestGrant() : {}) }
     }
-    case "confirmation": {
-      if (!processor.confirmationStartedAt) {
+    case "confirmation":
+    case "monitor": {
+      if (row.stage === "confirmation" && !processor.confirmationStartedAt) {
         return { processor: { ...processor, confirmationStartedAt: Date.now() } }
       }
-      const sent = await sendConfirmation(container, row)
-      return { ...sent, stage: "monitor", next_attempt_at: later(5 * 60_000) }
-    }
-    case "monitor": {
+      // The persisted confirmation marker may predate a cancellation or refund.
+      // Recheck the same payment and order state on every delivery attempt.
       const intent = await stripe.intent(reference)
       matchAmount(row, intent)
       if (intent.status !== "succeeded" || intent.amount_received !== total) return incident("stripe_paid_state_changed")
@@ -138,12 +142,14 @@ export async function runStage(container: MedusaContainer, row: CheckoutRow, lrk
       const next = await reconcileRefunds(row, refunds, lrk)
       const failed = refunds.some(refund => ["failed", "canceled"].includes(refund.status))
       const ended = await getOrderState(container, row.order_id!)
-      const cancelledWithFunds = ended?.cancelled &&
+      if (!ended) throw new Error("order_state_unavailable")
+      const cancelledWithFunds = ended.cancelled &&
         refunds.filter(refund => refund.status === "succeeded").reduce((sum, refund) => sum + refund.amount, 0) !== total
-      const mail = !processor.confirmationSent && (processor.confirmationAttempts ?? 0) < 10
+      const mail = !next.terminalStatus && !ended.cancelled && !processor.confirmationSent && (processor.confirmationAttempts ?? 0) < 10
         ? await sendConfirmation(container, { ...row, processor: next }) : {}
       const age = Date.now() - new Date(row.created_at).getTime()
-      return { processor: next, next_attempt_at: later(age < 24 * 60 * 60_000 ? 5 * 60_000 : age < 7 * 24 * 60 * 60_000 ? 60 * 60_000 : 24 * 60 * 60_000),
+      return { ...(row.stage === "confirmation" ? { stage: "monitor" as const } : {}),
+        processor: next, next_attempt_at: later(row.stage === "confirmation" || age < 24 * 60 * 60_000 ? 5 * 60_000 : age < 7 * 24 * 60 * 60_000 ? 60 * 60_000 : 24 * 60 * 60_000),
         ...mail, incident: failed ? "stripe_refund_failed" : cancelledWithFunds ? "medusa_cancelled_before_full_refund" :
           mail.incident ?? (!next.confirmationSent && (next.confirmationAttempts ?? 0) >= 10 ? next.confirmationIssue ?? "confirmation_failed" : null) }
     }
