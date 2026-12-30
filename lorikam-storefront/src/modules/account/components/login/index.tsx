@@ -10,8 +10,20 @@ type Props = {
   orderReturnTo?: string
 }
 
+async function loginWithReturn(currentState: unknown, formData: FormData) {
+  const result = await login(currentState, formData)
+  if (typeof result === "object") {
+    // The server validated the destination. A document navigation also works
+    // when the destination is the current route served after a cross-site link.
+    window.location.replace(result.returnTo)
+    return
+  }
+  return result
+}
+
 const Login = ({ setCurrentView, orderReturnTo }: Props) => {
-  const [message, formAction] = useActionState(login, null)
+  const [result, formAction] = useActionState(orderReturnTo ? loginWithReturn : login, null)
+  const message = typeof result === "string" ? result : null
 
   return (
     <div

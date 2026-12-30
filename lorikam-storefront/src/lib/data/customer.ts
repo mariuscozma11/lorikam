@@ -132,7 +132,7 @@ export async function login(_currentState: unknown, formData: FormData) {
     return error.toString()
   }
 
-  if (orderReturnTo) redirect(orderReturnTo)
+  if (orderReturnTo) return { returnTo: orderReturnTo }
 }
 
 /**
