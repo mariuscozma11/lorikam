@@ -142,6 +142,7 @@ const MobileActions: React.FC<MobileActionsProps> = ({
             })}>
               {!isSimple && <Button
                 onClick={open}
+                disabled={optionsDisabled}
                 variant="secondary"
                 className="w-full"
                 data-testid="mobile-actions-button"
@@ -157,7 +158,7 @@ const MobileActions: React.FC<MobileActionsProps> = ({
               </Button>}
               <Button
                 onClick={handleAddToCart}
-                disabled={!inStock || !variant}
+                disabled={optionsDisabled || !inStock || !variant}
                 className="w-full"
                 isLoading={isAdding}
                 data-testid="mobile-cart-button"

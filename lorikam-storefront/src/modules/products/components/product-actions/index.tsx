@@ -48,10 +48,16 @@ export default function ProductActions({
 
   const [options, setOptions] = useState<Record<string, string | undefined>>({})
   const [isAdding, setIsAdding] = useState(false)
+  const [isInteractive, setIsInteractive] = useState(false)
+  const actionsDisabled = !isInteractive || !!disabled || isAdding
   const [quantity, setQuantity] = useState(1)
   const [customizationValues, setCustomizationValues] = useState<Record<string, string>>({})
   const [customizationErrors, setCustomizationErrors] = useState<Record<string, string>>({})
   const countryCode = useParams().countryCode as string
+
+  useEffect(() => {
+    setIsInteractive(true)
+  }, [])
 
   // If there is only 1 variant, preselect the options
   useEffect(() => {
@@ -172,7 +178,7 @@ export default function ProductActions({
 
   // add the selected variant to the cart
   const handleAddToCart = async () => {
-    if (!selectedVariant?.id) return null
+    if (actionsDisabled || !selectedVariant?.id) return null
 
     // Validate customization fields if present
     if (customizationFields.length > 0) {
@@ -229,7 +235,7 @@ export default function ProductActions({
                       updateOption={setOptionValue}
                       title={option.title ?? ""}
                       data-testid="product-options"
-                      disabled={!!disabled || isAdding}
+                      disabled={actionsDisabled}
                       colorMap={colorMap}
                       variants={product.variants}
                       currentOptions={options}
@@ -253,7 +259,7 @@ export default function ProductActions({
               values={customizationValues}
               onChange={setCustomizationValues}
               errors={customizationErrors}
-              disabled={!!disabled || isAdding}
+              disabled={actionsDisabled}
             />
           </>
         )}
@@ -265,7 +271,7 @@ export default function ProductActions({
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                disabled={quantity <= 1 || !!disabled || isAdding}
+                disabled={quantity <= 1 || actionsDisabled}
                 className="w-10 h-10 flex items-center justify-center text-ui-fg-base hover:bg-ui-bg-base-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 aria-label="Scade cantitatea"
               >
@@ -277,7 +283,7 @@ export default function ProductActions({
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
-                disabled={quantity >= maxQuantity || !!disabled || isAdding}
+                disabled={quantity >= maxQuantity || actionsDisabled}
                 className="w-10 h-10 flex items-center justify-center text-ui-fg-base hover:bg-ui-bg-base-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 aria-label="Crește cantitatea"
               >
@@ -290,8 +296,7 @@ export default function ProductActions({
             disabled={
               !inStock ||
               !selectedVariant ||
-              !!disabled ||
-              isAdding ||
+              actionsDisabled ||
               !isValidVariant ||
               !isCustomizationValid
             }
@@ -316,7 +321,7 @@ export default function ProductActions({
           handleAddToCart={handleAddToCart}
           isAdding={isAdding}
           show={!inView}
-          optionsDisabled={!!disabled || isAdding}
+          optionsDisabled={actionsDisabled}
           colorMap={colorMap}
           quantity={quantity}
           setQuantity={setQuantity}
