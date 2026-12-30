@@ -274,7 +274,7 @@ const Shipping: React.FC<ShippingProps> = ({
                         key={option.id}
                         value={option.id}
                         data-testid="delivery-option-radio"
-                        disabled={isDisabled}
+                        disabled={!isInteractive || isDisabled}
                         className={clx(
                           "flex items-center justify-between text-small-regular cursor-pointer py-4 border rounded-rounded px-8 mb-2 hover:shadow-borders-interactive-with-active",
                           {
@@ -346,7 +346,7 @@ const Shipping: React.FC<ShippingProps> = ({
                         <Radio
                           key={option.id}
                           value={option.id}
-                          disabled={option.insufficient_inventory}
+                          disabled={!isInteractive || option.insufficient_inventory}
                           data-testid="delivery-option-radio"
                           className={clx(
                             "flex items-center justify-between text-small-regular cursor-pointer py-4 border rounded-rounded px-8 mb-2 hover:shadow-borders-interactive-with-active",
