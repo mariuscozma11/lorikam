@@ -8,7 +8,7 @@ const { startProduction } = require("./runtime.cjs")
 const { launchBrowser, openContext, viewports, matrix, fit } = require("./browser.cjs")
 
 async function main() {
-  const root = path.join(__dirname, "../..")
+  const root = process.env.W1_APP_ROOT ?? path.join(__dirname, "../..")
   const output = process.env.W1_OUTPUT
     ? path.resolve(process.env.W1_OUTPUT)
     : await fs.mkdtemp(path.join(os.tmpdir(), "lorikam-w1-functional-"))

@@ -16,8 +16,8 @@ const ItemsTemplate = ({ cart }: ItemsTemplateProps) => {
       <div className="pb-3 flex items-center">
         <Heading className="text-[2rem] leading-[2.75rem]">Coș de cumpărături</Heading>
       </div>
-      <Table>
-        <Table.Header className="border-t-0">
+      <Table role="table" className="max-small:block">
+        <Table.Header className="hidden border-t-0 small:table-header-group">
           <Table.Row className="text-ui-fg-subtle txt-medium-plus">
             <Table.HeaderCell className="pl-4">Produs</Table.HeaderCell>
             <Table.HeaderCell></Table.HeaderCell>
@@ -30,7 +30,10 @@ const ItemsTemplate = ({ cart }: ItemsTemplateProps) => {
             </Table.HeaderCell>
           </Table.Row>
         </Table.Header>
-        <Table.Body>
+        <Table.Body
+          role="rowgroup"
+          className="max-small:block max-small:[&>tr]:grid"
+        >
           {items
             ? items
                 .sort((a, b) => {

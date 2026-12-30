@@ -18,12 +18,16 @@ const ItemsPreviewTemplate = ({ cart }: ItemsTemplateProps) => {
   return (
     <div
       className={clx({
-        "pl-[1px] overflow-y-scroll overflow-x-hidden no-scrollbar max-h-[420px]":
+        "pl-[1px] overflow-y-scroll small:overflow-x-hidden no-scrollbar max-h-[420px]":
           hasOverflow,
       })}
     >
-      <Table>
-        <Table.Body data-testid="items-table">
+      <Table role="table" className="max-small:block">
+        <Table.Body
+          role="rowgroup"
+          className="max-small:block max-small:[&>tr]:grid"
+          data-testid="items-table"
+        >
           {items
             ? items
                 .sort((a, b) => {

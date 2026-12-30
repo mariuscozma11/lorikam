@@ -112,7 +112,7 @@ function fixtureProducts(origin) {
 function startState(options = {}) {
   return {
     seed: { cart: "empty", user: "guest", ...options },
-    carts: new Map(), orders: new Map(), calls: [], unknown: [],
+    carts: new Map(), orders: new Map(), addresses: new Map(), calls: [], unknown: [],
     intents: new Set(), ordersCreated: new Set(), captures: new Set(), emails: new Set(), events: new Set(),
     verify: "ok", stripe: "ok", complete: "ok", guest: "active", progress: "active",
     confirmationWaiters: new Set(),
@@ -189,6 +189,7 @@ async function startFixture() {
   const activity = new EventEmitter()
   const pending = new Set()
   let state = startState()
+  let caseNumber = 0
   let products
   let origin
   let storefront
@@ -204,8 +205,11 @@ async function startFixture() {
   const reset = options => {
     release()
     state = startState(options)
-    state.carts.set("cart_w1", makeCart("cart_w1", products[0], state.seed))
-    state.orders.set("order_w1", orderFor(makeCart("cart_w1", products[0], { cart: "review", user: "owner" }), "order_w1", owner))
+    state.cartId = "cart_w1_" + ++caseNumber
+    state.newCartId = state.cartId + "_new"
+    state.orderId = "order_w1_" + caseNumber + "_new"
+    state.carts.set(state.cartId, makeCart(state.cartId, products[0], state.seed))
+    state.orders.set("order_w1", orderFor(makeCart(state.cartId, products[0], { cart: "review", user: "owner" }), "order_w1", owner))
   }
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url, origin)
@@ -232,12 +236,12 @@ async function startFixture() {
         return response.end(images[Number(image[1])])
       }
       if (pathname === "/fixtures/email" && method === "GET") {
-        response.writeHead(200, { "Content-Type": "text/html" })
+        response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
         return response.end(`<!doctype html><a href="${storefront}${routes.invoice}">Factura sintetică</a>`)
       }
       if (pathname === "/fixtures/confirm" && method === "POST") {
         const { secret } = await readBody(request)
-        const cartId = /^pi_(cart_w1(?:_new)?)_secret_w1$/.exec(secret)?.[1]
+        const cartId = /^pi_(cart_w1_\d+(?:_new)?)_secret_w1$/.exec(secret)?.[1]
         if (!cartId || !state.carts.has(cartId)) return failure(400, "Invalid synthetic intent")
         if (state.stripe === "decline") return json({ error: { message: "Your card has been declined." } })
         if (state.stripe === "abandon") return json({ paymentIntent: { status: "requires_payment_method" } })
@@ -252,6 +256,17 @@ async function startFixture() {
         if (input.email === owner.email) return json({ token: "w1-owner" })
         if (input.email === foreign.email) return json({ token: "w1-other" })
         return failure(401, "Cont sintetic necunoscut")
+      }
+      if (pathname === "/store/customers/me/addresses") {
+        if (!actor) return failure(401, "Not authenticated")
+        const addresses = state.addresses.get(actor.id) ?? []
+        if (method === "GET") return json({ addresses, count: addresses.length })
+        if (method === "POST") {
+          const input = await readBody(request)
+          addresses.push({ ...input, id: "addr_w1_saved_" + (addresses.length + 1) })
+          state.addresses.set(actor.id, addresses)
+          return json({ customer: { ...actor, addresses } })
+        }
       }
       if (method === "GET") {
         const emptyLists = {
@@ -277,7 +292,6 @@ async function startFixture() {
           })) })
         }
         if (pathname === "/store/customers/me") return actor ? json({ customer: actor }) : failure(401, "Not authenticated")
-        if (pathname === "/store/customers/me/addresses") return actor ? json({ addresses: [], count: 0 }) : failure(401, "Not authenticated")
         if (pathname === "/store/shipping-options") return json({ shipping_options: [pickup] })
         if (pathname === "/store/payment-providers") return json({ payment_providers: [{ id: providerId, is_enabled: true }] })
         if (pathname === "/store/orders") {
@@ -285,7 +299,7 @@ async function startFixture() {
           return json({ orders: [...state.orders.values()].filter(order =>
             order.customer_id === actor.id && (!url.searchParams.has("id") || url.searchParams.get("id") === order.id)) })
         }
-        const orderPath = /^\/store\/(lrk-orders|orders)\/(order_w1(?:_new)?)(\/invoice)?$/.exec(pathname)
+        const orderPath = /^\/store\/(lrk-orders|orders)\/(order_w1(?:_\d+_new)?)(\/invoice)?$/.exec(pathname)
         if (orderPath) {
           const [, group, id, invoice] = orderPath
           const order = state.orders.get(id)
@@ -308,11 +322,11 @@ async function startFixture() {
           : failure(404, "Unknown or revoked guest link")
       }
       if (pathname === "/store/carts" && method === "POST") {
-        const cart = makeCart("cart_w1_new", products[0], { cart: "empty", user: actor === owner ? "owner" : "guest" })
+        const cart = makeCart(state.newCartId, products[0], { cart: "empty", user: actor === owner ? "owner" : "guest" })
         state.carts.set(cart.id, cart)
         return json({ cart: totalCart(cart) })
       }
-      const verify = /^\/store\/lrk-checkout\/carts\/(cart_w1(?:_new)?)\/verify$/.exec(pathname)
+      const verify = /^\/store\/lrk-checkout\/carts\/(cart_w1_\d+(?:_new)?)\/verify$/.exec(pathname)
       if (verify && method === "POST") {
         if (state.verify === "disconnect") return response.destroy()
         if (state.verify === "stock") return failure(400, "Stock changed")
@@ -321,7 +335,7 @@ async function startFixture() {
         if (!cart?.shipping_address?.phone) return failure(400, "Missing phone")
         return json({ ok: true })
       }
-      const payment = /^\/store\/payment-collections(?:\/(paycol_cart_w1(?:_new)?)\/payment-sessions)?$/.exec(pathname)
+      const payment = /^\/store\/payment-collections(?:\/(paycol_cart_w1_\d+(?:_new)?)\/payment-sessions)?$/.exec(pathname)
       if (payment && method === "POST") {
         const input = await readBody(request)
         const cart = state.carts.get(payment[1]?.replace("paycol_", "") ?? input.cart_id)
@@ -330,7 +344,7 @@ async function startFixture() {
         if (!payment[1]) cart.payment_collection.payment_sessions = []
         return json({ payment_collection: cart.payment_collection })
       }
-      const cartPath = /^\/store\/carts\/(cart_w1(?:_new)?)(?:\/(line-items|shipping-methods|complete|customer)(?:\/([^/]+))?)?$/.exec(pathname)
+      const cartPath = /^\/store\/carts\/(cart_w1_\d+(?:_new)?)(?:\/(line-items|shipping-methods|complete|customer)(?:\/([^/]+))?)?$/.exec(pathname)
       if (cartPath) {
         const [, id, action, itemId] = cartPath
         const cart = state.carts.get(id)
@@ -353,7 +367,7 @@ async function startFixture() {
             cart.customer_id = actor.id
           } else if (action === "complete") {
             if (!state.intents.has("pi_" + id)) return failure(400, "No authorization")
-            const orderId = "order_w1_new"
+            const orderId = state.orderId
             if (!state.ordersCreated.has(orderId)) {
               state.ordersCreated.add(orderId)
               state.orders.set(orderId, orderFor(cart, orderId, actor))
@@ -397,6 +411,7 @@ async function startFixture() {
   }
   return {
     origin, reset, settled, inspect: () => summary(state),
+    ids: () => ({ cart: state.cartId, newCart: state.newCartId, order: state.orderId }),
     lines: id => state.carts.get(id)?.items.map(item => ({ variantId: item.variant_id, quantity: item.quantity })),
     setStorefront: value => { storefront = value },
     set: options => Object.assign(state, options),

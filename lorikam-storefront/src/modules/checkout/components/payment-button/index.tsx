@@ -8,7 +8,7 @@ import translateCheckoutError from "@lib/util/checkout-error"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@medusajs/ui"
 import { useElements, useStripe } from "@stripe/react-stripe-js"
-import React, { useState } from "react"
+import React, { useRef, useState } from "react"
 import ErrorMessage from "../error-message"
 
 // Romanian translations for Stripe error messages. Stripe itself is asked for
@@ -86,6 +86,7 @@ const StripePaymentButton = ({
   "data-testid"?: string
 }) => {
   const [submitting, setSubmitting] = useState(false)
+  const paymentInFlight = useRef(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const onPaymentCompleted = async () => {
@@ -101,8 +102,6 @@ const StripePaymentButton = ({
       }
     } catch (err: any) {
       setErrorMessage(translateCheckoutError(err?.message))
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -116,19 +115,13 @@ const StripePaymentButton = ({
 
   const disabled = !stripe || !elements ? true : false
 
-  const handlePayment = async () => {
-    setSubmitting(true)
-
-    if (!stripe || !elements || !card || !cart) {
-      setSubmitting(false)
-      return
-    }
+  const submitPayment = async () => {
+    if (!stripe || !elements || !card || !cart) return
 
     const message = checkoutPhoneError(cart.shipping_address?.phone) ??
       await verifyWebsiteCart().catch(() => "Verificarea comenzii este momentan indisponibil\u0103.")
     if (message) {
       setErrorMessage(message)
-      setSubmitting(false)
       return
     }
 
@@ -162,12 +155,10 @@ const StripePaymentButton = ({
             (pi && pi.status === "requires_capture") ||
             (pi && pi.status === "succeeded")
           ) {
-            onPaymentCompleted()
-            return
+            return onPaymentCompleted()
           }
 
           setErrorMessage(translateStripeError(error.message))
-          setSubmitting(false)
           return
         }
 
@@ -179,14 +170,30 @@ const StripePaymentButton = ({
         }
 
         // Handle unexpected payment status
-        setSubmitting(false)
+        setErrorMessage(translateStripeError(undefined))
       })
+  }
+
+  const handlePayment = async () => {
+    // Two clicks may arrive before React commits the disabled state.
+    if (paymentInFlight.current || notReady || disabled) return
+    paymentInFlight.current = true
+    setSubmitting(true)
+    setErrorMessage(null)
+    try {
+      await submitPayment()
+    } catch {
+      setErrorMessage(translateStripeError(undefined))
+    } finally {
+      paymentInFlight.current = false
+      setSubmitting(false)
+    }
   }
 
   return (
     <>
       <Button
-        disabled={disabled || notReady}
+        disabled={disabled || notReady || submitting}
         onClick={handlePayment}
         size="large"
         isLoading={submitting}

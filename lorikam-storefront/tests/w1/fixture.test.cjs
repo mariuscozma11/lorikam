@@ -29,18 +29,21 @@ test("isolated catalog, authorization and idempotent order fixture", async () =>
     const result = await load(invoice, { headers: { Authorization: "Bearer w1-owner" } })
     assert.deepEqual(Buffer.from(await result.arrayBuffer()), pdf)
     fixture.reset({ cart: "review", user: "guest" })
-    const complete = "/store/carts/cart_w1/complete"
+    const ids = fixture.ids()
+    const complete = "/store/carts/" + ids.cart + "/complete"
     assert.equal((await post(complete, {})).status, 400)
-    await post("/fixtures/confirm", { secret: "pi_cart_w1_secret_w1" })
+    await post("/fixtures/confirm", { secret: "pi_" + ids.cart + "_secret_w1" })
     const both = await Promise.all([post(complete, {}), post(complete, {})])
     assert.deepEqual(both.map(response => response.status), [200, 200])
-    assert.deepEqual(fixture.inspect().uniqueOrders, ["order_w1_new"])
-    assert.deepEqual(fixture.inspect().uniqueIntents, ["pi_cart_w1"])
+    assert.deepEqual(fixture.inspect().uniqueOrders, [ids.order])
+    assert.deepEqual(fixture.inspect().uniqueIntents, ["pi_" + ids.cart])
     assert.deepEqual(fixture.inspect().captures, [])
     assert.deepEqual(fixture.inspect().unknown, [])
     assert.equal((await load("/store/unknown")).status, 501)
     assert.deepEqual(fixture.inspect().unknown, [{ method: "GET", path: "/store/unknown" }])
     fixture.reset({ cart: "empty" })
+    assert.notEqual(fixture.ids().cart, ids.cart)
+    assert.equal((await load("/store/carts/" + ids.cart)).status, 404)
     assert.deepEqual(fixture.inspect().uniqueOrders, [])
   } finally {
     await fixture.stop()
@@ -60,7 +63,7 @@ test("fixture settles only after held requests close and reports bounded timeout
     fixture.set({ stripe: "held" })
     const request = fetch(fixture.origin + "/fixtures/confirm", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ secret: "pi_cart_w1_secret_w1" }),
+      body: JSON.stringify({ secret: "pi_" + fixture.ids().cart + "_secret_w1" }),
     })
     const deadline = AbortSignal.timeout(2000)
     while (!fixture.inspect().calls.length) await delay(10, undefined, { signal: deadline })

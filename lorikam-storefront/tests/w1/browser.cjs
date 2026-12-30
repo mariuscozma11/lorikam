@@ -89,7 +89,7 @@ async function openContext(browser, runtime, { viewport, user = "guest", cart = 
     return response.json()
   })
   const cookies = []
-  if (cart) cookies.push({ name: "_medusa_cart_id", value: "cart_w1" })
+  if (cart) cookies.push({ name: "_medusa_cart_id", value: fixture.ids().cart })
   if (user !== "guest") cookies.push({ name: "_medusa_jwt", value: "w1-" + user })
   if (cookies.length) await context.addCookies(cookies.map(cookie => ({ ...cookie, url: origin, httpOnly: true, sameSite: "Strict" })))
   const page = await context.newPage()
@@ -146,9 +146,28 @@ async function enabled(target) {
   await target.and(target.page().locator(":enabled")).waitFor({ state: "visible" })
 }
 async function fit(page) {
-  const widths = await page.evaluate(() => ({
-    viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth,
-  }))
+  const widths = await page.evaluate(() => {
+    const root = document.documentElement
+    const result = { viewport: root.clientWidth, content: root.scrollWidth }
+    if (result.content <= result.viewport + 1) return result
+    const details = element => {
+      const { left, right } = element.getBoundingClientRect()
+      return {
+        tag: element.tagName, class: element.getAttribute("class"), testId: element.getAttribute("data-testid"),
+        left, right, clientWidth: element.clientWidth, scrollWidth: element.scrollWidth,
+        overflowX: getComputedStyle(element).overflowX,
+      }
+    }
+    result.elements = []
+    for (const element of document.querySelectorAll("*")) {
+      if (element.getBoundingClientRect().right <= result.viewport + 1) continue
+      const ancestors = []
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) ancestors.push(details(parent))
+      result.elements.push({ ...details(element), ancestors })
+      if (result.elements.length === 8) break
+    }
+    return result
+  })
   assert.ok(widths.content <= widths.viewport + 1, JSON.stringify(widths))
 }
 async function go(page, origin, url) {
@@ -182,6 +201,9 @@ async function selectPickupAndReview(page, origin) {
   const continueDelivery = locator(page, "submit-delivery-option-button")
   await enabled(continueDelivery)
   await continueDelivery.click()
+  await fillCardAndReview(page)
+}
+async function fillCardAndReview(page) {
   await page.waitForURL(/step=payment/)
   await visible(page.getByText("Card sintetic W1"))
   await page.getByPlaceholder("Ion Popescu").fill("W1 Sintetic")
@@ -189,6 +211,10 @@ async function selectPickupAndReview(page, origin) {
   await enabled(continuePayment)
   await continuePayment.click()
   await page.waitForURL(/step=review/)
+}
+async function openPaymentAndReview(page, origin) {
+  await go(page, origin, "/ro/checkout?step=payment")
+  await fillCardAndReview(page)
 }
 function callCount(fixture, suffix) {
   return fixture.inspect().calls.filter(call => call.method === "POST" && call.path.endsWith(suffix)).length
@@ -207,7 +233,11 @@ async function caseCart({ page, origin, fixture }) {
   await visibleText(page.getByRole("heading", { name: marker }).first(), /W1 QA Tricou/)
   const unavailable = locator(page, "option-button").filter({ hasText: /^L$/ }).filter({ visible: true }).first()
   await visible(unavailable)
-  assert.equal(await unavailable.isDisabled(), true)
+  await unavailable.click()
+  const soldOut = locator(page, "add-product-button")
+  await visibleText(soldOut, /Stoc epuizat/i)
+  assert.equal(await soldOut.isDisabled(), true)
+  assert.equal(callCount(fixture, "/line-items"), 0)
   await selectAndAdd(page)
   await visibleText(locator(page, "nav-cart-link"), /1/)
   await fit(page)
@@ -217,7 +247,7 @@ async function caseCart({ page, origin, fixture }) {
   const quantity = locator(page, "product-select-button")
   assert.equal(await quantity.inputValue(), "1")
   assert.match(await rows.first().innerText(), /85[,.]00|85,?\s*RON/)
-  assert.deepEqual(fixture.lines("cart_w1_new"), [{ variantId, quantity: 1 }])
+  assert.deepEqual(fixture.lines(fixture.ids().newCart), [{ variantId, quantity: 1 }])
   await page.reload({ waitUntil: "domcontentloaded" })
   await visibleText(rows.first(), /W1 QA Tricou 85/)
   assert.equal(await rows.count(), 1)
@@ -255,10 +285,10 @@ async function casePhone({ page, origin, fixture, seed }) {
 }
 
 async function caseVerify({ page, origin, fixture }) {
+  await openPaymentAndReview(page, origin)
   for (const [verify, expected] of [["stock", /produsele|variantele|personalizarea/i],
     ["offline", /indisponibil/i], ["disconnect", /indisponibil/i]]) {
     fixture.set({ verify })
-    await go(page, origin, routes.checkout)
     const before = callCount(fixture, "/verify")
     await checkoutSubmit(page)
     await visibleText(locator(page, "stripe-payment-error-message"), expected)
@@ -268,16 +298,15 @@ async function caseVerify({ page, origin, fixture }) {
     await fit(page)
   }
   fixture.set({ verify: "ok" })
-  await go(page, origin, routes.checkout)
   await checkoutSubmit(page)
-  await page.waitForURL(/\/order\/order_w1_new\/confirmed/)
+  await completed(page, fixture)
 }
 
 async function completed(page, fixture) {
-  await page.waitForURL(/\/order\/order_w1_new\/confirmed/)
+  await page.waitForURL("**/order/" + fixture.ids().order + "/confirmed")
   await visible(locator(page, "order-complete-container"))
-  assert.deepEqual(fixture.inspect().uniqueOrders, ["order_w1_new"])
-  assert.deepEqual(fixture.inspect().uniqueIntents, ["pi_cart_w1"])
+  assert.deepEqual(fixture.inspect().uniqueOrders, [fixture.ids().order])
+  assert.deepEqual(fixture.inspect().uniqueIntents, ["pi_" + fixture.ids().cart])
   assert.deepEqual(fixture.inspect().captures, [], "Frontend fixture does not capture payments")
 }
 async function casePickup({ page, origin, fixture, seed }) {
@@ -290,12 +319,12 @@ async function casePickup({ page, origin, fixture, seed }) {
   await completed(page, fixture)
   await visible(page.getByText(/85[,.]00|85,?\s*RON/i).first())
   const route = seed.user === "owner"
-    ? "/ro/account/orders/details/order_w1_new" : routes.guest + "#w1-guest-progress"
+    ? "/ro/account/orders/details/" + fixture.ids().order : routes.guest + "#w1-guest-progress"
   await go(page, origin, route)
   await visible(page.getByRole("region", { name: "Progresul comenzii" }))
 }
 async function caseRetry({ page, origin, fixture }) {
-  await go(page, origin, routes.checkout)
+  await openPaymentAndReview(page, origin)
   for (const stripe of ["decline", "abandon"]) {
     fixture.set({ stripe })
     const confirmations = completedCalls(fixture, "/fixtures/confirm")
@@ -316,17 +345,26 @@ async function caseRetry({ page, origin, fixture }) {
 
 async function caseLost({ page, origin, fixture }) {
   fixture.set({ stripe: "held", complete: "lost" })
-  await go(page, origin, routes.checkout)
+  await openPaymentAndReview(page, origin)
   const button = locator(page, "submit-order-button")
   await enabled(button)
-  const count = callCount(fixture, "/fixtures/confirm")
+  const suffixes = ["/verify", "/fixtures/confirm", "/complete"]
+  const before = suffixes.map(suffix => callCount(fixture, suffix))
   await button.evaluate(element => { element.click(); element.click() })
-  await waitForFixture(() => callCount(fixture, "/fixtures/confirm") > count)
+  await waitForFixture(() => callCount(fixture, "/fixtures/confirm") > before[1])
   fixture.release()
   await visible(locator(page, "stripe-payment-error-message"))
-  assert.deepEqual(fixture.inspect().uniqueOrders, ["order_w1_new"])
+  await fixture.settled()
+  const attempts = Object.fromEntries(suffixes.map((suffix, index) => [suffix, callCount(fixture, suffix) - before[index]]))
+  assert.deepEqual(attempts, { "/verify": 1, "/fixtures/confirm": 1, "/complete": 1 })
+  assert.deepEqual(fixture.inspect().uniqueOrders, [fixture.ids().order])
   assert.ok(!page.url().includes("/confirmed"), "Lost response showed a false confirmation")
   await page.reload({ waitUntil: "domcontentloaded" })
+  await visible(locator(page, "submit-order-button"))
+  assert.ok(!page.url().includes("/confirmed"), "Reload showed a false confirmation")
+  assert.deepEqual(fixture.inspect().uniqueOrders, [fixture.ids().order])
+  await locator(page, "edit-payment-button").click()
+  await fillCardAndReview(page)
   fixture.set({ stripe: "ok" })
   await checkoutSubmit(page)
   await completed(page, fixture)
@@ -338,24 +376,36 @@ async function caseInvoice({ page, origin, fixture, context, seed }) {
     await context.addCookies([{ name: "_medusa_jwt", value: "w1-expired", url: origin, httpOnly: true, sameSite: "Strict" }])
     await page.evaluate(target => location.assign(target), origin + routes.invoice)
   } else {
-    await go(page, fixture.origin, "/fixtures/email")
+    await go(page, fixture.origin.replace("127.0.0.1", "localhost"), "/fixtures/email")
     await page.getByRole("link", { name: "Factura sintetică" }).click()
   }
   await page.waitForURL("**/ro/factura/order_w1")
+  await fixture.settled()
+  const pdfCalls = fixture.inspect().calls.filter(call => call.path.endsWith("/order_w1/invoice"))
+  assert.deepEqual(pdfCalls.map(call => call.status), seed.user === "expired" ? [401] : [])
   await fit(page)
   await signIn(page, seed.user === "other" ? "other@example.test" : "owner@example.test")
+  async function checkPdf(expectedStatus) {
+    const result = await page.evaluate(async url => {
+      const response = await fetch(url, { redirect: "manual", credentials: "same-origin" })
+      return {
+        status: response.status, cache: response.headers.get("cache-control"), contentType: response.headers.get("content-type"),
+        size: (await response.arrayBuffer()).byteLength,
+      }
+    }, routes.invoice)
+    assert.equal(result.status, expectedStatus)
+    const directives = result.cache?.split(",").map(value => value.trim().toLowerCase()) ?? []
+    assert.ok(directives.includes("private") && directives.includes("no-store") && !directives.includes("public"),
+      "Invoice response must be private and no-store")
+    return result
+  }
   if (seed.user === "other") {
     await visible(page.getByText(/Pagină negăsită|Pagina nu a fost găsită|404/i).first())
-    const denied = await context.request.get(origin + routes.invoice, { maxRedirects: 0 })
-    assert.equal(denied.status(), 404)
-    assert.equal((await denied.body()).length, 0)
-    assert.match(denied.headers()["cache-control"], /private, no-store/)
+    assert.equal((await checkPdf(404)).size, 0)
     return
   }
   await visible(page.getByRole("heading", { name: /Factura W1QA 8/ }))
-  const result = await context.request.get(origin + routes.invoice)
-  assert.match(result.headers()["cache-control"], /private, no-store/)
-  assert.equal(result.headers()["content-type"], "application/pdf")
+  assert.equal((await checkPdf(200)).contentType, "application/pdf")
   const pending = page.waitForEvent("download")
   await page.getByRole("link", { name: /descarcă factura pdf/i }).click()
   const file = await pending
@@ -387,7 +437,7 @@ async function caseProgress({ page, origin, fixture, seed }) {
     assert.equal(await page.getByText(/W1QA|Factură|owner@example.test/).count(), 0)
     assert.equal(new URL(page.url()).hash, "")
     fixture.set({ guest: "revoked" })
-    await go(page, origin, routes.guest + "#w1-guest-progress")
+    await go(page, origin, routes.guest + "?revoked=1#w1-guest-progress")
     await visible(page.getByText(/nu este disponibil|a expirat/i).first())
   }
 }

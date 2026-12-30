@@ -32,7 +32,7 @@ function syntheticEnv({ home, origin, backend, denied }) {
   return {
     ...env, HOME: home, USERPROFILE: home, TMPDIR: home, TEMP: home, TMP: home,
     NEXT_TELEMETRY_DISABLED: "1",
-    NODE_OPTIONS: `--require="${path.join(__dirname, "loopback.cjs")}"`,
+    NODE_OPTIONS: `--require="${path.join(__dirname, "loopback.cjs").split(path.sep).join("/")}"`,
     W1_DENIED_FILE: denied,
     MEDUSA_BACKEND_URL: backend,
     NEXT_PUBLIC_BASE_URL: origin,

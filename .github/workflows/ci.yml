@@ -94,6 +94,8 @@ jobs:
             printf 'W1_OUTPUT=%s\n' "$RUNNER_TEMP/lorikam-w1-artifacts"
           } >> "$GITHUB_ENV"
       - name: Install storefront and pinned browser tooling
+        env:
+          YARN_IGNORE_PATH: '1'
         run: |
           test "$(yarn --version)" = 4.13.0
           yarn install --immutable
