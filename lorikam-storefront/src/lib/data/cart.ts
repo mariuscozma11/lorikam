@@ -162,11 +162,15 @@ export async function addToCart({
   const fulfillmentCacheTag = await getCacheTag("fulfillment")
   revalidateTag(fulfillmentCacheTag)
 
-  if (updatedCart?.id !== cart.id || !Array.isArray(updatedCart.items)) return null
+  if (
+    updatedCart?.id !== cart.id ||
+    !Array.isArray(updatedCart.items) ||
+    updatedCart.items.length === 0
+  ) return null
 
   let count = 0
   for (const item of updatedCart.items) {
-    if (!Number.isSafeInteger(item.quantity) || item.quantity < 1) return null
+    if (!Number.isSafeInteger(item?.quantity) || item.quantity < 1) return null
     count += item.quantity
     if (!Number.isSafeInteger(count)) return null
   }

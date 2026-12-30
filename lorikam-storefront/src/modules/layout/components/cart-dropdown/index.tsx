@@ -179,14 +179,14 @@ const CartDropdown = ({
     }, 0) || 0
 
   const cartCount = useCartCount()
-  const pendingCount = cartCount?.pendingCount ?? null
+  const pendingUpdate = cartCount?.pendingUpdate
   const acknowledgeCount = cartCount?.acknowledgeCount
-  const badgeCount = pendingCount ?? totalItems
+  const badgeCount = pendingUpdate ? pendingUpdate.count : totalItems
   const detailsCurrent = badgeCount === totalItems
 
   useEffect(() => {
-    if (pendingCount === totalItems) acknowledgeCount?.(totalItems)
-  }, [pendingCount, totalItems, acknowledgeCount])
+    if (pendingUpdate?.count === totalItems) acknowledgeCount?.(totalItems)
+  }, [pendingUpdate, totalItems, acknowledgeCount])
 
   // Calculate original subtotal from items (before discounts)
   const originalSubtotal =
@@ -253,10 +253,10 @@ const CartDropdown = ({
             className="relative flex items-center justify-center w-10 h-10 rounded-full text-ui-fg-subtle hover:text-ui-fg-base hover:bg-black/[0.04] active:scale-95 transition-[color,background-color,transform] duration-200"
             href="/cart"
             data-testid="nav-cart-link"
-            aria-label={`Coș (${badgeCount})`}
+            aria-label={badgeCount === null ? "Coș" : `Coș (${badgeCount})`}
           >
             <ShoppingBag size="20" />
-            {badgeCount > 0 && (
+            {badgeCount !== null && badgeCount > 0 && (
               <span
                 className="absolute top-1 right-0.5 flex items-center justify-center min-w-[17px] h-[17px] px-1 rounded-full bg-ui-fg-base text-white text-[10px] font-semibold leading-none ring-2 ring-white tabular-nums"
                 data-testid="cart-item-count"
