@@ -26,6 +26,11 @@ const Payment = ({
   )
 
   const [isLoading, setIsLoading] = useState(false)
+  const [isInteractive, setIsInteractive] = useState(false)
+
+  useEffect(() => {
+    setIsInteractive(true)
+  }, [])
   const [error, setError] = useState<string | null>(null)
   const [cardBrand, setCardBrand] = useState<string | null>(null)
   const [cardComplete, setCardComplete] = useState(false)
@@ -144,6 +149,7 @@ const Payment = ({
           <Text>
             <button
               onClick={handleEdit}
+              disabled={!isInteractive}
               className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
               data-testid="edit-payment-button"
             >

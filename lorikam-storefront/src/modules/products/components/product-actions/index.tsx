@@ -11,11 +11,10 @@ import CustomizationFields, {
   validateCustomizationFields,
 } from "@modules/products/components/customization-fields"
 import { isEqual } from "lodash"
-import { useParams, usePathname, useSearchParams } from "next/navigation"
+import { useParams } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import ProductPrice from "../product-price"
 import MobileActions from "./mobile-actions"
-import { useRouter } from "next/navigation"
 
 type ColorMap = Record<string, string>
 
@@ -42,10 +41,6 @@ export default function ProductActions({
   onOptionsChange,
   lrkCheckout = false,
 }: ProductActionsProps) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
-
   const [options, setOptions] = useState<Record<string, string | undefined>>({})
   const [isAdding, setIsAdding] = useState(false)
   const [isInteractive, setIsInteractive] = useState(false)
@@ -122,21 +117,22 @@ export default function ProductActions({
   }, [product.variants, options])
 
   useEffect(() => {
-    const params = new URLSearchParams(searchParams.toString())
-    const value = isValidVariant ? selectedVariant?.id : null
+    if (!isInteractive) return
 
-    if (params.get("v_id") === value) {
-      return
-    }
+    const url = new URL(window.location.href)
+    const value = isValidVariant ? selectedVariant?.id ?? null : null
+    if (url.searchParams.get("v_id") === value) return
 
     if (value) {
-      params.set("v_id", value)
+      url.searchParams.set("v_id", value)
     } else {
-      params.delete("v_id")
+      url.searchParams.delete("v_id")
     }
 
-    router.replace(pathname + "?" + params.toString())
-  }, [selectedVariant, isValidVariant])
+    // The selection is local. Next synchronizes search params from the
+    // history update without starting a competing server navigation.
+    window.history.replaceState(null, "", url)
+  }, [isInteractive, isValidVariant, selectedVariant?.id])
 
   // check if the selected variant is in stock
   const inStock = useMemo(() => {
