@@ -46,12 +46,16 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
   const maxQuantity = item.variant?.manage_inventory ? 10 : maxQtyFromInventory
 
   return (
-    <Table.Row className="w-full" data-testid="product-row">
-      <Table.Cell className="pl-4 p-4 w-24">
+    <Table.Row
+      role="row"
+      className="w-full max-small:grid max-small:grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1fr)] max-small:gap-x-3 max-small:gap-y-2 max-small:py-3 max-small:[&>td]:min-w-0 max-small:[&>td]:!p-0 max-small:[&>td]:[overflow-wrap:anywhere]"
+      data-testid="product-row"
+    >
+      <Table.Cell role="cell" className="pl-4 p-4 w-24 max-small:w-auto">
         <LocalizedClientLink
           href={`/products/${item.product_handle}`}
           className={clx("flex", {
-            "w-16": type === "preview",
+            "w-16 max-small:w-full": type === "preview",
             "small:w-24 w-12": type === "full",
           })}
         >
@@ -63,7 +67,7 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
         </LocalizedClientLink>
       </Table.Cell>
 
-      <Table.Cell className="text-left">
+      <Table.Cell role="cell" className="text-left max-small:col-span-2">
         <Text
           className="txt-medium-plus text-ui-fg-base"
           data-testid="product-title"
@@ -91,10 +95,12 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
       </Table.Cell>
 
       {type === "full" && (
-        <Table.Cell>
-          <div className="flex gap-2 items-center w-28">
+        <Table.Cell role="cell" className="max-small:col-span-3">
+          <div className="flex flex-wrap gap-2 items-center w-28 max-small:w-full">
             <DeleteButton id={item.id} data-testid="product-delete-button" />
+            <span className="txt-small text-ui-fg-muted small:hidden">Cantitate</span>
             <CartItemSelect
+              aria-label="Cantitate"
               value={item.quantity}
               onChange={(value) => changeQuantity(parseInt(value.target.value))}
               className="w-14 h-10 p-4"
@@ -123,7 +129,8 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
       )}
 
       {type === "full" && (
-        <Table.Cell className="hidden small:table-cell">
+        <Table.Cell role="cell" className="max-small:col-span-2">
+          <span className="txt-small text-ui-fg-muted small:hidden">Preț unitar</span>
           <LineItemUnitPrice
             item={item}
             style="tight"
@@ -132,14 +139,17 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
         </Table.Cell>
       )}
 
-      <Table.Cell className="pr-4">
+      <Table.Cell role="cell" className={clx("pr-4", {
+        "max-small:col-span-3": type === "preview",
+      })}>
+        {type === "full" && <span className="block text-right txt-small text-ui-fg-muted small:hidden">Total</span>}
         <span
           className={clx("", {
-            "flex flex-col items-end h-full justify-center": type === "preview",
+            "flex flex-col items-end h-full justify-center max-small:flex-row max-small:flex-wrap max-small:justify-between max-small:gap-2": type === "preview",
           })}
         >
           {type === "preview" && (
-            <span className="flex gap-x-1 ">
+            <span className="flex gap-x-1 max-small:flex-wrap">
               <Text className="text-ui-fg-muted">{item.quantity}x </Text>
               <LineItemUnitPrice
                 item={item}

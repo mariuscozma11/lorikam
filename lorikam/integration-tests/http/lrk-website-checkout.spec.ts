@@ -1,5 +1,6 @@
 
 import { createServer } from "node:http"
+import { measureCheckout } from "../support/measure-checkout"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, Modules, ProductStatus } from "@medusajs/framework/utils"
 import { updateProductsWorkflow, updateProductVariantsWorkflow } from "@medusajs/medusa/core-flows"
@@ -85,12 +86,17 @@ medusaIntegrationTestRunner({
     it.each([
       { account: false, label: "places a guest order through the Store API and captures only after simulated LRK acceptance" },
       { account: true, label: "checks out as an authenticated customer and limits progress to the order owner" },
-    ])("$label", async ({ account }) => {
+      { account: false, label: "does not capture an authorization when LRK rejects the order", rejectImport: true },
+    ])("$label", async scenario => {
+      const { account } = scenario
+      const rejectImport = "rejectImport" in scenario && scenario.rejectImport
       mockIntents.clear()
       mockCaptures.length = 0
       mockTrace.length = 0
       mockStripeCustomers.length = 0
       const imports = new Map<string, any>()
+      const refundEvents = new Map<string, number>()
+      const importRequests: unknown[] = []
       const progressReads: string[] = []
       const remote = createServer(async (req, res) => {
         if (req.headers.authorization !== "Bearer " + fakeToken) { res.writeHead(401).end(); return }
@@ -118,12 +124,21 @@ medusaIntegrationTestRunner({
         for await (const chunk of req) chunks.push(chunk)
         const entry = JSON.parse(Buffer.concat(chunks).toString())
         if (path === "orders") {
+          importRequests.push(entry)
+          if (rejectImport) { res.writeHead(409).end("{}"); return }
           mockTrace.push("lrk-import")
           const existed = imports.has(entry.externalId)
           imports.set(entry.externalId, entry)
           res.writeHead(existed ? 200 : 201).end(JSON.stringify({
             id: "lrk_synthetic", externalId: entry.externalId, payment: entry.payment,
           }))
+          return
+        }
+        if (path === "refunds") {
+          const previous = refundEvents.get(entry.eventId)
+          if (previous !== undefined && previous !== entry.amountCents) { res.writeHead(409).end("{}"); return }
+          refundEvents.set(entry.eventId, entry.amountCents)
+          res.end("{}")
           return
         }
         if (path === "payment") {
@@ -143,6 +158,7 @@ medusaIntegrationTestRunner({
         const container = getContainer()
         await seedStore({ container, args: [] })
         const db = pg(container)
+        const measure = measureCheckout(db, rejectImport ? "refusal" : account ? "account" : "guest")
         const [region] = await container.resolve(Modules.REGION).listRegions({ currency_code: "ron" })
         const [key] = await container.resolve(Modules.API_KEY).listApiKeys({ type: "publishable" })
         const taxProvider = await db("tax_provider").where({ id: "tp_system" }).first("id")
@@ -221,13 +237,13 @@ medusaIntegrationTestRunner({
         expect(mockIntents.size).toBe(0)
         await post("/store/carts/" + cart.id, { shipping_address: { ...address, phone: "+40 712 345 678" } })
         await post(sessions, { provider_id: "pp_stripe_stripe" })
-        expect((await post("/store/lrk-checkout/carts/" + cart.id + "/verify", {})).data.ready).toBe(true)
+        expect((await measure("verify", () => post("/store/lrk-checkout/carts/" + cart.id + "/verify", {}))).data.ready).toBe(true)
         if (signedIn) expect(mockStripeCustomers).toEqual([signedIn.customer.email])
         const [intent] = [...mockIntents.values()]
         expect(intent).toMatchObject({ currency: "ron", capture_method: "manual", payment_method_types: ["card"] })
         intent.status = "requires_capture"
         intent.amount_capturable = intent.amount
-        const completion = await post("/store/carts/" + cart.id + "/complete", {})
+        const completion = await measure("complete", () => post("/store/carts/" + cart.id + "/complete", {}))
         expect(completion.data.type).toBe("order")
         const id = completion.data.order.id
         if (signedIn) {
@@ -241,13 +257,41 @@ medusaIntegrationTestRunner({
         if (signedIn) expect(linked?.hasAccount).toBe(true)
         const fakeStripe = { intent: async (ref: string) => structuredClone(mockIntents.get(ref)!), refunds: async () => [] }
         const management = lrkClient({ origin, token: fakeToken })
+        if (signedIn) {
+          // A client can lose the successful HTTP response and repeat completion.
+          const replay = await post("/store/carts/" + cart.id + "/complete", {})
+          expect(replay.data.order.id).toBe(id)
+          expect(await db("order_cart").where({ cart_id: cart.id }).pluck("order_id")).toEqual([id])
+          expect(mockIntents.size).toBe(1)
+          expect(mockCaptures).toHaveLength(0)
+        }
         // Re-read the same checkout document between steps, as the worker does after a restart.
         for (const stage of ["waiting_order", "import", "import", "capture", "paid"] as const) {
           const pending = await db<CheckoutRow>(table).where({ id: cart.id }).first()
           expect(pending?.stage).toBe(stage)
-          await settleCheckout(db, pending!, await runStage(container, pending!, management, fakeStripe))
+          const sending = stage === "import" && pending?.processor?.importAttempted
+          if (sending && signedIn) {
+            // LRK accepted, but the worker stopped before persisting the receipt.
+            const lost = await runStage(container, pending!, management, fakeStripe)
+            expect(lost.stage).toBe("capture")
+            expect(mockCaptures).toHaveLength(0)
+            expect(await db<CheckoutRow>(table).where({ id: cart.id }).first()).toEqual(pending)
+          }
+          const change = await measure(sending ? "import-send" : stage, () => runStage(container, pending!, management, fakeStripe))
+          await settleCheckout(db, pending!, change)
+          if (sending && rejectImport) {
+            expect(change).toMatchObject({ stage: "cancel", incident: "lrk_order_refused_409" })
+            expect(importRequests).toHaveLength(1)
+            expect(imports.size).toBe(0)
+            expect(mockCaptures).toHaveLength(0)
+            expect(intent.status).toBe("requires_capture")
+            return
+          }
         }
-        expect(mockTrace).toEqual(["lrk-import", "stripe-capture", "lrk-paid"])
+        expect(imports.size).toBe(1)
+        expect(importRequests).toHaveLength(signedIn ? 2 : 1)
+        if (signedIn) expect(importRequests[1]).toEqual(importRequests[0])
+        expect(mockTrace).toEqual([...(signedIn ? ["lrk-import"] : []), "lrk-import", "stripe-capture", "lrk-paid"])
         expect(mockCaptures).toEqual([intent.id])
         expect(imports.get(id)).toMatchObject({
           buyer: { phone: "+40 712 345 678" }, delivery: { method: "pickup" },
@@ -345,6 +389,27 @@ medusaIntegrationTestRunner({
         expect(ownerDocument.headers["cache-control"]).toBe("private, no-store")
         expect(ownerDocument.headers["content-type"]).toBe("application/pdf")
         expect(Buffer.from(ownerDocument.data).subarray(0, 5).toString()).toBe("%PDF-")
+        // Simulate two successful installments before the first confirmation.
+        // The guest fixture has already exercised revocation and document access.
+        const installments = [
+          { id: "re_w1_b", currency: "ron", status: "succeeded", amount: intent.amount - 5000, created: 2 },
+          { id: "re_w1_a", currency: "ron", status: "succeeded", amount: 5000, created: 1 },
+        ]
+        const refundedStripe = { ...fakeStripe, refunds: async () => installments }
+        for (const phase of ["mark", "refund", "replay"] as const) {
+          const current = await db<CheckoutRow>(table).where({ id: cart.id }).first()
+          expect(current?.stage).toBe(phase === "replay" ? "monitor" : "confirmation")
+          const change = await measure(phase, () => runStage(container, current!, management, refundedStripe))
+          await settleCheckout(db, current!, change)
+          if (phase !== "mark") {
+            expect(change.processor?.terminalStatus).toBe("refunded")
+            expect(change.processor?.confirmationSent).not.toBe(true)
+            expect(change.processor?.confirmationAttempts).toBeUndefined()
+            expect(refundEvents.size).toBe(2)
+            expect([...refundEvents.values()].reduce((a, b) => a + b, 0)).toBe(intent.amount)
+          }
+        }
+        expect(mockCaptures).toEqual([intent.id])
       } finally {
         remote.closeAllConnections()
         await new Promise<void>(resolve => remote.close(() => resolve()))

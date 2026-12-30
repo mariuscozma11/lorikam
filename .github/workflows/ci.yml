@@ -71,8 +71,55 @@ jobs:
         run: yarn install --immutable
       - name: Typecheck
         run: npx tsc --noEmit
-      # NOTE: a full `next build` is intentionally NOT run in CI.
-      # The storefront prerenders pages (categories, products) via
-      # generateStaticParams, which fetch data from a live Medusa backend.
-      # Without a running backend + seeded data the build fails on data fetch.
-      # Run `yarn build` against a real backend in the deploy step instead.
+
+  storefront-browser:
+    name: Storefront (production artifact + synthetic browser matrix)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: lorikam-storefront
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Enable Corepack (Yarn 4)
+        run: corepack enable
+      - name: Set W1 fixture paths
+        run: |
+          {
+            printf 'PLAYWRIGHT_BROWSERS_PATH=%s\n' "$RUNNER_TEMP/lorikam-w1-browsers"
+            printf 'W1_PLAYWRIGHT_MODULE=%s\n' "$RUNNER_TEMP/lorikam-w1-tools/node_modules/playwright"
+            printf 'W1_OUTPUT=%s\n' "$RUNNER_TEMP/lorikam-w1-artifacts"
+          } >> "$GITHUB_ENV"
+      - name: Install storefront and pinned browser tooling
+        env:
+          YARN_IGNORE_PATH: '1'
+        run: |
+          test "$(yarn --version)" = 4.13.0
+          yarn install --immutable
+          npm install --prefix "$RUNNER_TEMP/lorikam-w1-tools" --no-save --no-package-lock playwright@1.58.2
+          node "$W1_PLAYWRIGHT_MODULE/cli.js" install --with-deps chromium
+      - name: Fixture and measurement unit tests
+        run: |
+          node --test tests/w1/fixture.test.cjs tests/w1/sources.test.cjs
+          node --test ../scripts/website-w1/metrics.test.cjs
+      - name: Build, start and test in a loopback-only network namespace
+        run: |
+          export W1_APP_TREE="$(git rev-parse HEAD^{tree})"
+          export W1_TOOLS_HEAD="$(git rev-parse HEAD)"
+          sudo --preserve-env=PLAYWRIGHT_BROWSERS_PATH,W1_PLAYWRIGHT_MODULE,W1_OUTPUT,W1_APP_TREE,W1_TOOLS_HEAD unshare --net bash -euc '
+              ip link set lo up
+              runuser -u "$1" -- bash -euc "
+                test \"\$HOME\" = \"\$(getent passwd \"\$(id -un)\" | cut -d: -f6)\"
+                exec \"\$1\" tests/w1/run.cjs
+              " w1-user "$2"
+            ' w1 "$USER" "$(command -v node)"
+      - name: Upload W1 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-w1-storefront
+          path: ${{ env.W1_OUTPUT }}
+          if-no-files-found: warn

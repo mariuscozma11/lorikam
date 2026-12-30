@@ -1,4 +1,5 @@
 import { login } from "@lib/data/customer"
+import { safeAccountOrderPath, safeInvoicePath } from "@lib/util/account-order-path"
 import { LOGIN_VIEW } from "@modules/account/templates/login-template"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
@@ -10,8 +11,22 @@ type Props = {
   orderReturnTo?: string
 }
 
+async function loginWithReturn(currentState: unknown, formData: FormData) {
+  const result = await login(currentState, formData)
+  if (typeof result === "object") {
+    // The server validated the destination. A document navigation also works
+    // when the destination is the current route served after a cross-site link.
+    const target = safeAccountOrderPath(result.returnTo) ?? safeInvoicePath(result.returnTo)
+    if (!target) return "Nu am putut deschide pagina cerută."
+    window.location.replace(target)
+    return
+  }
+  return result
+}
+
 const Login = ({ setCurrentView, orderReturnTo }: Props) => {
-  const [message, formAction] = useActionState(login, null)
+  const [result, formAction] = useActionState(orderReturnTo ? loginWithReturn : login, null)
+  const message = typeof result === "string" ? result : null
 
   return (
     <div

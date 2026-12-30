@@ -6,6 +6,7 @@ import {
   PopoverPanel,
   Transition,
 } from "@headlessui/react"
+import { useCartCount } from "@lib/context/cart-count"
 import { updateLineItem } from "@lib/data/cart"
 import customizationLabel from "@lib/util/customization-label"
 import { convertToLocale } from "@lib/util/money"
@@ -177,6 +178,16 @@ const CartDropdown = ({
       return acc + item.quantity
     }, 0) || 0
 
+  const cartCount = useCartCount()
+  const pendingUpdate = cartCount?.pendingUpdate
+  const acknowledgeCount = cartCount?.acknowledgeCount
+  const badgeCount = pendingUpdate ? pendingUpdate.count : totalItems
+  const detailsCurrent = badgeCount === totalItems
+
+  useEffect(() => {
+    if (pendingUpdate?.count === totalItems) acknowledgeCount?.(totalItems)
+  }, [pendingUpdate, totalItems, acknowledgeCount])
+
   // Calculate original subtotal from items (before discounts)
   const originalSubtotal =
     cartState?.items?.reduce((acc, item) => {
@@ -242,21 +253,21 @@ const CartDropdown = ({
             className="relative flex items-center justify-center w-10 h-10 rounded-full text-ui-fg-subtle hover:text-ui-fg-base hover:bg-black/[0.04] active:scale-95 transition-[color,background-color,transform] duration-200"
             href="/cart"
             data-testid="nav-cart-link"
-            aria-label={`Coș (${totalItems})`}
+            aria-label={badgeCount === null ? "Coș" : `Coș (${badgeCount})`}
           >
             <ShoppingBag size="20" />
-            {totalItems > 0 && (
+            {badgeCount !== null && badgeCount > 0 && (
               <span
                 className="absolute top-1 right-0.5 flex items-center justify-center min-w-[17px] h-[17px] px-1 rounded-full bg-ui-fg-base text-white text-[10px] font-semibold leading-none ring-2 ring-white tabular-nums"
                 data-testid="cart-item-count"
               >
-                {totalItems > 99 ? "99+" : totalItems}
+                {badgeCount > 99 ? "99+" : badgeCount}
               </span>
             )}
           </LocalizedClientLink>
         </PopoverButton>
         <Transition
-          show={cartDropdownOpen}
+          show={cartDropdownOpen && detailsCurrent}
           as={Fragment}
           enter="transition ease-out duration-200"
           enterFrom="opacity-0 -translate-y-1"

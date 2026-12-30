@@ -1,5 +1,6 @@
 "use client"
 
+import { useCartCount } from "@lib/context/cart-count"
 import { addToCart } from "@lib/data/cart"
 import { useIntersection } from "@lib/hooks/use-in-view"
 import { HttpTypes } from "@medusajs/types"
@@ -11,11 +12,10 @@ import CustomizationFields, {
   validateCustomizationFields,
 } from "@modules/products/components/customization-fields"
 import { isEqual } from "lodash"
-import { useParams, usePathname, useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useParams, useRouter } from "next/navigation"
+import { useEffect, useMemo, useRef, useState, useTransition } from "react"
 import ProductPrice from "../product-price"
 import MobileActions from "./mobile-actions"
-import { useRouter } from "next/navigation"
 
 type ColorMap = Record<string, string>
 
@@ -42,16 +42,23 @@ export default function ProductActions({
   onOptionsChange,
   lrkCheckout = false,
 }: ProductActionsProps) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
-
   const [options, setOptions] = useState<Record<string, string | undefined>>({})
+  const router = useRouter()
+  const cartCount = useCartCount()
   const [isAdding, setIsAdding] = useState(false)
+  const [isRefreshing, startRefresh] = useTransition()
+  const [addError, setAddError] = useState<string | null>(null)
+  const [isInteractive, setIsInteractive] = useState(false)
+  const cartUpdating = isAdding || isRefreshing
+  const actionsDisabled = !isInteractive || !!disabled || cartUpdating
   const [quantity, setQuantity] = useState(1)
   const [customizationValues, setCustomizationValues] = useState<Record<string, string>>({})
   const [customizationErrors, setCustomizationErrors] = useState<Record<string, string>>({})
   const countryCode = useParams().countryCode as string
+
+  useEffect(() => {
+    setIsInteractive(true)
+  }, [])
 
   // If there is only 1 variant, preselect the options
   useEffect(() => {
@@ -116,21 +123,22 @@ export default function ProductActions({
   }, [product.variants, options])
 
   useEffect(() => {
-    const params = new URLSearchParams(searchParams.toString())
-    const value = isValidVariant ? selectedVariant?.id : null
+    if (!isInteractive) return
 
-    if (params.get("v_id") === value) {
-      return
-    }
+    const url = new URL(window.location.href)
+    const value = isValidVariant ? selectedVariant?.id ?? null : null
+    if (url.searchParams.get("v_id") === value) return
 
     if (value) {
-      params.set("v_id", value)
+      url.searchParams.set("v_id", value)
     } else {
-      params.delete("v_id")
+      url.searchParams.delete("v_id")
     }
 
-    router.replace(pathname + "?" + params.toString())
-  }, [selectedVariant, isValidVariant])
+    // The selection is local. Next synchronizes search params from the
+    // history update without starting a competing server navigation.
+    window.history.replaceState(null, "", url)
+  }, [isInteractive, isValidVariant, selectedVariant?.id])
 
   // check if the selected variant is in stock
   const inStock = useMemo(() => {
@@ -172,7 +180,7 @@ export default function ProductActions({
 
   // add the selected variant to the cart
   const handleAddToCart = async () => {
-    if (!selectedVariant?.id) return null
+    if (actionsDisabled || !selectedVariant?.id) return null
 
     // Validate customization fields if present
     if (customizationFields.length > 0) {
@@ -181,6 +189,7 @@ export default function ProductActions({
       if (!isValid) return null
     }
 
+    setAddError(null)
     setIsAdding(true)
 
     // Build metadata with customizations if present. Labels ride along so the
@@ -197,21 +206,32 @@ export default function ProductActions({
         }
       : undefined
 
-    await addToCart({
-      variantId: selectedVariant.id,
-      quantity,
-      countryCode,
-      metadata,
-    })
+    try {
+      const count = await addToCart({
+        variantId: selectedVariant.id,
+        quantity,
+        countryCode,
+        metadata,
+      })
 
-    // Reset customization values and quantity after adding to cart
-    if (customizationFields.length > 0) {
-      setCustomizationValues({})
-      setCustomizationErrors({})
+      if (customizationFields.length > 0) {
+        setCustomizationValues({})
+        setCustomizationErrors({})
+      }
+      setQuantity(1)
+
+      cartCount?.publishCount(count)
+      if (count === null) {
+        setAddError("Nu am putut confirma actualizarea. Verifică mai întâi coșul.")
+        return
+      }
+      // Read the revalidated cart in the current navigation after the write.
+      startRefresh(() => router.refresh())
+    } catch {
+      setAddError("Nu am putut confirma actualizarea. Verifică mai întâi coșul.")
+    } finally {
+      setIsAdding(false)
     }
-    setQuantity(1)
-
-    setIsAdding(false)
   }
 
   return (
@@ -229,7 +249,7 @@ export default function ProductActions({
                       updateOption={setOptionValue}
                       title={option.title ?? ""}
                       data-testid="product-options"
-                      disabled={!!disabled || isAdding}
+                      disabled={actionsDisabled}
                       colorMap={colorMap}
                       variants={product.variants}
                       currentOptions={options}
@@ -253,7 +273,7 @@ export default function ProductActions({
               values={customizationValues}
               onChange={setCustomizationValues}
               errors={customizationErrors}
-              disabled={!!disabled || isAdding}
+              disabled={actionsDisabled}
             />
           </>
         )}
@@ -265,7 +285,7 @@ export default function ProductActions({
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                disabled={quantity <= 1 || !!disabled || isAdding}
+                disabled={quantity <= 1 || actionsDisabled}
                 className="w-10 h-10 flex items-center justify-center text-ui-fg-base hover:bg-ui-bg-base-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 aria-label="Scade cantitatea"
               >
@@ -277,7 +297,7 @@ export default function ProductActions({
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
-                disabled={quantity >= maxQuantity || !!disabled || isAdding}
+                disabled={quantity >= maxQuantity || actionsDisabled}
                 className="w-10 h-10 flex items-center justify-center text-ui-fg-base hover:bg-ui-bg-base-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 aria-label="Crește cantitatea"
               >
@@ -290,14 +310,13 @@ export default function ProductActions({
             disabled={
               !inStock ||
               !selectedVariant ||
-              !!disabled ||
-              isAdding ||
+              actionsDisabled ||
               !isValidVariant ||
               !isCustomizationValid
             }
             variant="primary"
             className="flex-1 h-10"
-            isLoading={isAdding}
+            isLoading={cartUpdating}
             data-testid="add-product-button"
           >
             {!selectedVariant || !isValidVariant
@@ -307,16 +326,22 @@ export default function ProductActions({
               : "Adaugă în coș"}
           </Button>
         </div>
+        {addError && (
+          <p role="alert" data-testid="cart-add-error" className="text-sm text-rose-600">
+            {addError}
+          </p>
+        )}
         <MobileActions
+          addError={addError}
           product={product}
           variant={selectedVariant}
           options={options}
           updateOptions={setOptionValue}
           inStock={inStock}
           handleAddToCart={handleAddToCart}
-          isAdding={isAdding}
+          isAdding={cartUpdating}
           show={!inView}
-          optionsDisabled={!!disabled || isAdding}
+          optionsDisabled={actionsDisabled}
           colorMap={colorMap}
           quantity={quantity}
           setQuantity={setQuantity}

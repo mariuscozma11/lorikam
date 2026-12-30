@@ -143,7 +143,7 @@ export async function addToCart({
     ...(await getAuthHeaders()),
   }
 
-  await sdk.store.cart
+  const { cart: updatedCart } = await sdk.store.cart
     .createLineItem(
       cart.id,
       {
@@ -151,17 +151,30 @@ export async function addToCart({
         quantity,
         metadata,
       },
-      {},
+      { fields: "id,items.quantity" },
       headers
     )
-    .then(async () => {
-      const cartCacheTag = await getCacheTag("carts")
-      revalidateTag(cartCacheTag)
-
-      const fulfillmentCacheTag = await getCacheTag("fulfillment")
-      revalidateTag(fulfillmentCacheTag)
-    })
     .catch(medusaError)
+
+  const cartCacheTag = await getCacheTag("carts")
+  revalidateTag(cartCacheTag)
+
+  const fulfillmentCacheTag = await getCacheTag("fulfillment")
+  revalidateTag(fulfillmentCacheTag)
+
+  if (
+    updatedCart?.id !== cart.id ||
+    !Array.isArray(updatedCart.items) ||
+    updatedCart.items.length === 0
+  ) return null
+
+  let count = 0
+  for (const item of updatedCart.items) {
+    if (!Number.isSafeInteger(item?.quantity) || item.quantity < 1) return null
+    count += item.quantity
+    if (!Number.isSafeInteger(count)) return null
+  }
+  return count
 }
 
 export async function updateLineItem({

@@ -50,6 +50,7 @@ const Shipping: React.FC<ShippingProps> = ({
   location,
 }) => {
   const [isLoading, setIsLoading] = useState(false)
+  const [isInteractive, setIsInteractive] = useState(false)
   const [isLoadingPrices, setIsLoadingPrices] = useState(true)
 
   const [showPickupOptions, setShowPickupOptions] =
@@ -82,6 +83,10 @@ const Shipping: React.FC<ShippingProps> = ({
   )
 
   const hasPickupOptions = !!_pickupMethods?.length
+
+  useEffect(() => {
+    setIsInteractive(true)
+  }, [])
 
   useEffect(() => {
     setIsLoadingPrices(true)
@@ -188,6 +193,7 @@ const Shipping: React.FC<ShippingProps> = ({
             <Text>
               <button
                 onClick={handleEdit}
+                disabled={!isInteractive}
                 className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
                 data-testid="edit-delivery-button"
               >
@@ -211,6 +217,7 @@ const Shipping: React.FC<ShippingProps> = ({
               <div className="pb-8 md:pt-0 pt-2">
                 {hasPickupOptions && (
                   <RadioGroup
+                    disabled={!isInteractive}
                     value={showPickupOptions}
                     onChange={(value) => {
                       const id = _pickupMethods.find(
@@ -248,6 +255,7 @@ const Shipping: React.FC<ShippingProps> = ({
                   </RadioGroup>
                 )}
                 <RadioGroup
+                  disabled={!isInteractive}
                   value={shippingMethodId}
                   onChange={(v) => {
                     if (v) {
@@ -266,7 +274,7 @@ const Shipping: React.FC<ShippingProps> = ({
                         key={option.id}
                         value={option.id}
                         data-testid="delivery-option-radio"
-                        disabled={isDisabled}
+                        disabled={!isInteractive || isDisabled}
                         className={clx(
                           "flex items-center justify-between text-small-regular cursor-pointer py-4 border rounded-rounded px-8 mb-2 hover:shadow-borders-interactive-with-active",
                           {
@@ -325,6 +333,7 @@ const Shipping: React.FC<ShippingProps> = ({
               <div data-testid="delivery-options-container">
                 <div className="pb-8 md:pt-0 pt-2">
                   <RadioGroup
+                    disabled={!isInteractive}
                     value={shippingMethodId}
                     onChange={(v) => {
                       if (v) {
@@ -337,7 +346,7 @@ const Shipping: React.FC<ShippingProps> = ({
                         <Radio
                           key={option.id}
                           value={option.id}
-                          disabled={option.insufficient_inventory}
+                          disabled={!isInteractive || option.insufficient_inventory}
                           data-testid="delivery-option-radio"
                           className={clx(
                             "flex items-center justify-between text-small-regular cursor-pointer py-4 border rounded-rounded px-8 mb-2 hover:shadow-borders-interactive-with-active",
@@ -387,7 +396,7 @@ const Shipping: React.FC<ShippingProps> = ({
               className="mt"
               onClick={handleSubmit}
               isLoading={isLoading}
-              disabled={!cart.shipping_methods?.[0]}
+              disabled={!isInteractive || !cart.shipping_methods?.[0]}
               data-testid="submit-delivery-option-button"
             >
               Continuă către plată

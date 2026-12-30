@@ -168,6 +168,10 @@ export default function OrderDetailsTemplate({order,progress,invoice}: Props) {
       </div>
     </div>
     <div className={s.help}><Icon name="wa"/> Ai nevoie de ajutor? <a href={whatsapp} target="_blank" rel="noreferrer">Scrie-ne pe WhatsApp</a></div>
-    <div className={s.links}><LocalizedClientLink href="/contact">Contact</LocalizedClientLink><LocalizedClientLink href="/retururi">Retururi și schimburi</LocalizedClientLink></div>
+    <div className={s.links}>
+      <LocalizedClientLink href="/contact">Contact</LocalizedClientLink>
+      <LocalizedClientLink href="/retururi">Retururi și schimburi</LocalizedClientLink>
+      <LocalizedClientLink href="/customer-service">Întrebări frecvente</LocalizedClientLink>
+    </div>
   </div>
 }
