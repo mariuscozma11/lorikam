@@ -1,5 +1,6 @@
 import { Metadata } from "next"
 
+import { CartCountProvider } from "@lib/context/cart-count"
 import { listCartOptions, retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
 import { getBaseURL } from "@lib/util/env"
@@ -31,7 +32,7 @@ export default async function PageLayout(props: {
   }
 
   return (
-    <>
+    <CartCountProvider>
       <Nav />
       {customer && cart && (
         <CartMismatchBanner customer={customer} cart={cart} />
@@ -48,6 +49,6 @@ export default async function PageLayout(props: {
       <Footer />
       <CookieConsent countryCode={countryCode} />
       <Analytics />
-    </>
+    </CartCountProvider>
   )
 }

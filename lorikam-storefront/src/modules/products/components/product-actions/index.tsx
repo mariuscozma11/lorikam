@@ -1,5 +1,6 @@
 "use client"
 
+import { useCartCount } from "@lib/context/cart-count"
 import { addToCart } from "@lib/data/cart"
 import { useIntersection } from "@lib/hooks/use-in-view"
 import { HttpTypes } from "@medusajs/types"
@@ -43,6 +44,7 @@ export default function ProductActions({
 }: ProductActionsProps) {
   const [options, setOptions] = useState<Record<string, string | undefined>>({})
   const router = useRouter()
+  const cartCount = useCartCount()
   const [isAdding, setIsAdding] = useState(false)
   const [isRefreshing, startRefresh] = useTransition()
   const [addError, setAddError] = useState<string | null>(null)
@@ -205,7 +207,7 @@ export default function ProductActions({
       : undefined
 
     try {
-      await addToCart({
+      const count = await addToCart({
         variantId: selectedVariant.id,
         quantity,
         countryCode,
@@ -218,10 +220,11 @@ export default function ProductActions({
       }
       setQuantity(1)
 
+      if (count !== null) cartCount?.publishCount(count)
       // Read the revalidated cart in the current navigation after the write.
       startRefresh(() => router.refresh())
     } catch {
-      setAddError("Nu am putut adăuga produsul în coș. Încearcă din nou.")
+      setAddError("Nu am putut confirma actualizarea. Verifică mai întâi coșul.")
     } finally {
       setIsAdding(false)
     }
